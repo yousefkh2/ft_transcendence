@@ -1,40 +1,50 @@
 <template>
-	<div class="play">
-		<header class="play-header">
-			<RouterLink to="/dashboard" class="brand" aria-label="LingoDash">
-				<img :src="logo" alt="" class="brand-logo" />
-				<span class="brand-name">LingoDash</span>
+	<div class="flex flex-col h-dvh bg-surface-inverse font-display">
+		<header class="flex items-center justify-between gap-4 px-8 py-3 bg-surface border-b border-border max-[640px]:px-4 max-[640px]:py-2.5">
+			<RouterLink to="/dashboard" class="flex items-center gap-2.5 text-on-surface no-underline" aria-label="LingoDash">
+				<img :src="logo" alt="" class="w-[34px] h-[34px] object-contain" />
+				<span class="font-extrabold text-lg max-[640px]:hidden">LingoDash</span>
 			</RouterLink>
-			<div class="actions">
-				<span v-if="voice.status.value !== 'off'" class="voice-status" :class="voice.status.value" role="status">
+			<!-- Small phones: icon-only buttons; the text stays for screen readers. -->
+			<div class="flex gap-2.5 max-[480px]:gap-1.5">
+				<span
+					v-if="voice.status.value !== 'off'"
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-sm font-bold border"
+					:class="VOICE_STATUS_CLASSES[voice.status.value] ?? 'text-on-surface bg-surface border-border'"
+					role="status"
+				>
 					<BaseIcon :name="voice.status.value === 'mic-denied' || voice.muted.value ? 'mic-off' : 'mic'" :size="16" />
-					<span class="btn-text">{{ t(VOICE_STATUS_KEYS[voice.status.value]) }}</span>
+					<span class="max-[480px]:sr-only">{{ t(VOICE_STATUS_KEYS[voice.status.value]) }}</span>
 				</span>
 				<BaseButton
 					v-if="voice.status.value === 'connected' || voice.status.value === 'waiting'"
 					variant="ghost"
 					pill
+					class="max-[480px]:px-3"
 					:aria-pressed="voice.muted.value"
 					@click="voice.toggleMute"
 				>
 					<BaseIcon :name="voice.muted.value ? 'mic-off' : 'mic'" :size="16" />
-					<span class="btn-text">{{ voice.muted.value ? t('play.voice.unmute') : t('play.voice.mute') }}</span>
+					<span class="max-[480px]:sr-only">{{ voice.muted.value ? t('play.voice.unmute') : t('play.voice.mute') }}</span>
 				</BaseButton>
-				<BaseButton variant="ghost" pill @click="enterFullscreen"><BaseIcon name="maximize" :size="16" /><span class="btn-text">{{ t('play.fullscreen') }}</span></BaseButton>
-				<BaseButton to="/dashboard" variant="outline" pill><BaseIcon name="arrow-left" :size="16" /><span class="btn-text">{{ t('play.back') }}</span></BaseButton>
+				<BaseButton variant="ghost" pill class="max-[480px]:px-3" @click="enterFullscreen"><BaseIcon name="maximize" :size="16" /><span class="max-[480px]:sr-only">{{ t('play.fullscreen') }}</span></BaseButton>
+				<BaseButton to="/dashboard" variant="outline" pill class="max-[480px]:px-3"><BaseIcon name="arrow-left" :size="16" /><span class="max-[480px]:sr-only">{{ t('play.back') }}</span></BaseButton>
 			</div>
 		</header>
 
-		<main id="main" class="stage" tabindex="-1">
-			<h1 class="visually-hidden">{{ t('play.heading') }}</h1>
+		<!-- The game is designed for 16:9. The frame keeps that shape and is as large as fits, so Godot
+		     never adds black bars; leftover space shows the page background instead. -->
+		<main id="main" class="relative flex-1 min-h-0 grid place-items-center [container-type:size] bg-surface" tabindex="-1">
+			<h1 class="sr-only">{{ t('play.heading') }}</h1>
 			<iframe
 				ref="gameFrame"
+				class="block w-[min(100cqw,100cqh*16/9)] aspect-video border-0 bg-[#000] fullscreen:w-full fullscreen:h-full"
 				src="/game.html"
 				:title="t('play.gameTitle')"
 				allow="fullscreen; microphone"
 				@load="loaded = true"
 			></iframe>
-			<div v-if="!loaded" class="loading" role="status">
+			<div v-if="!loaded" class="absolute inset-0 flex flex-col items-center justify-center gap-3.5 text-on-primary text-md font-semibold bg-surface-inverse" role="status">
 				<BrandBolt />
 				<span>{{ t('play.loading') }}</span>
 			</div>
@@ -67,6 +77,12 @@ const VOICE_STATUS_KEYS = {
 	connected: 'play.voice.connected',
 	error: 'play.voice.error',
 } as const satisfies Record<VoiceStatus, string>;
+
+const VOICE_STATUS_CLASSES: Partial<Record<VoiceStatus, string>> = {
+	connected: 'text-on-primary bg-success border-transparent',
+	'mic-denied': 'text-on-primary bg-tertiary border-transparent',
+	error: 'text-on-primary bg-tertiary border-transparent',
+};
 
 // Messages to the game go only to our own origin.
 function postToGame(message: Record<string, unknown>) {
@@ -116,144 +132,3 @@ function enterFullscreen() {
 	gameFrame.value?.requestFullscreen();
 }
 </script>
-
-<style scoped>
-	.play {
-		display: flex;
-		flex-direction: column;
-		height: 100vh;
-		height: 100dvh;
-		background: var(--color-surface-inverse);
-		font-family: var(--font-display);
-	}
-
-	.play-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		padding: 12px 32px;
-		background: var(--color-surface);
-		border-bottom: 1px solid var(--color-border);
-	}
-
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		color: var(--color-on-surface);
-		text-decoration: none;
-	}
-
-	.brand-logo {
-		width: 34px;
-		height: 34px;
-		object-fit: contain;
-	}
-
-	.brand-name {
-		font-weight: 800;
-		font-size: var(--text-lg);
-	}
-
-	.actions {
-		display: flex;
-		gap: 10px;
-	}
-
-	/* The game is designed for 16:9. The frame keeps that shape and is as large as fits, so Godot
-	   never adds black bars; leftover space shows the page background instead. */
-	.voice-status {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 6px 12px;
-		border-radius: var(--radius-pill);
-		font-size: var(--text-sm);
-		font-weight: 700;
-		color: var(--color-on-surface);
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-	}
-
-	.voice-status.connected {
-		color: var(--color-on-primary);
-		background: var(--color-success);
-		border-color: transparent;
-	}
-
-	.voice-status.mic-denied,
-	.voice-status.error {
-		color: var(--color-on-primary);
-		background: var(--color-tertiary);
-		border-color: transparent;
-	}
-
-	.stage {
-		position: relative;
-		flex: 1;
-		min-height: 0;
-		display: grid;
-		place-items: center;
-		container-type: size;
-		background: var(--color-surface);
-	}
-
-	iframe {
-		display: block;
-		width: min(100cqw, 100cqh * 16 / 9);
-		aspect-ratio: 16 / 9;
-		border: 0;
-		background: #000;
-	}
-
-	/* In fullscreen the frame takes the whole screen again. */
-	iframe:fullscreen {
-		width: 100%;
-		height: 100%;
-	}
-
-	.loading {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 14px;
-		color: var(--color-on-primary);
-		font-size: var(--text-md);
-		font-weight: 600;
-		background: var(--color-surface-inverse);
-	}
-
-	@media (max-width: 640px) {
-		.play-header {
-			padding: 10px 16px;
-		}
-
-		.brand-name {
-			display: none;
-		}
-	}
-
-	/* Small phones: icon-only buttons; the text stays for screen readers. */
-	@media (max-width: 480px) {
-		.actions {
-			gap: 6px;
-		}
-
-		.actions .btn {
-			padding: 0 12px;
-		}
-
-		.btn-text {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip: rect(0 0 0 0);
-			white-space: nowrap;
-		}
-	}
-</style>
