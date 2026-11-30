@@ -1,78 +1,92 @@
 <template>
-	<div class="chat" :class="{ 'has-selection': !!username }">
-		<BaseCard tag="section" size="sm" class="conversations" :aria-label="t('chat.conversations')">
-			<h1 class="panel-title">{{ t('chat.title') }}</h1>
+	<!-- Phones: one column. The list shows until a friend is picked, then only the conversation with a back arrow. -->
+	<div class="grid grid-cols-[minmax(220px,300px)_minmax(0,1fr)] gap-[18px] h-[calc(100vh-220px)] min-h-[420px] max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:h-[calc(100vh-230px)]">
+		<BaseCard
+			tag="section"
+			size="sm"
+			class="flex flex-col min-h-0"
+			:class="{ 'max-[720px]:hidden': !!username }"
+			:aria-label="t('chat.conversations')"
+		>
+			<h1 class="text-lg font-extrabold mt-0 mx-0 mb-3">{{ t('chat.title') }}</h1>
 			<ListSkeleton v-if="status === 'loading'" :label="t('chat.loadingFriends')" avatar />
 			<BaseAlert v-else-if="status === 'error'" @retry="loadFriends">{{ t('chat.friendsError') }}</BaseAlert>
-			<ul v-else-if="friends.length" class="friend-list">
+			<ul v-else-if="friends.length" class="list-none m-0 p-0 grid gap-1.5 overflow-y-auto">
 				<li v-for="friend in friends" :key="friend.friendId">
 					<RouterLink
 						:to="{ name: 'chat', params: { username: friend.friendUsername } }"
-						class="friend"
-						:class="{ active: friend.friendId === selected?.friendId }"
+						class="flex items-center gap-2.5 py-[9px] px-2.5 rounded-md text-inherit no-underline border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+						:class="friend.friendId === selected?.friendId ? 'bg-surface border-border-strong' : 'border-transparent hover:bg-fill-muted'"
 						:aria-current="friend.friendId === selected?.friendId ? 'page' : undefined"
 					>
 						<BaseAvatar :name="friend.friendUsername" :src="apiAssetUrl(friend.avatarUrl)" :status="friend.online ? 'online' : 'offline'" />
-						<span class="friend-info">
-							<span class="friend-name">{{ friend.friendUsername }}</span>
-							<span class="friend-meta" :class="{ online: friend.online }">{{ formatLastSeen(friend.online, friend.lastSeenAt) }}</span>
+						<span class="flex-1 min-w-0 flex flex-col">
+							<span class="text-[13.5px] font-bold overflow-hidden text-ellipsis whitespace-nowrap">{{ friend.friendUsername }}</span>
+							<span class="text-[11.5px]" :class="friend.online ? 'text-on-success-container font-bold' : 'text-outline'">{{ formatLastSeen(friend.online, friend.lastSeenAt) }}</span>
 						</span>
-						<span v-if="unreadFor(friend.friendId)" class="unread" :aria-label="t('chat.unread', { n: unreadFor(friend.friendId) })">
+						<span v-if="unreadFor(friend.friendId)" class="min-w-5 px-1.5 py-0.5 rounded-pill bg-primary text-on-primary font-mono text-2xs font-bold text-center" :aria-label="t('chat.unread', { n: unreadFor(friend.friendId) })">
 							{{ unreadFor(friend.friendId) }}
 						</span>
 					</RouterLink>
 				</li>
 			</ul>
-			<div v-else class="empty-hint">
+			<div v-else class="m-0 text-sm text-outline [&_p]:mt-0 [&_p]:mx-0 [&_p]:mb-3">
 				<p>{{ t('chat.noFriends') }}</p>
 				<BaseButton :to="{ name: 'friends' }" size="sm" pill><BaseIcon name="user-plus" :size="16" />{{ t('chat.findFriends') }}</BaseButton>
 			</div>
 		</BaseCard>
 
-		<BaseCard tag="section" size="sm" class="conversation">
+		<BaseCard tag="section" size="sm" class="flex flex-col min-h-0" :class="{ 'max-[720px]:hidden': !username }">
 			<template v-if="selected">
-				<header class="conversation-head">
-					<RouterLink :to="{ name: 'chat' }" class="back" :aria-label="t('chat.back')">
+				<header class="flex items-center gap-3 pb-3 border-b border-border-subtle">
+					<RouterLink :to="{ name: 'chat' }" class="hidden text-outline rounded-sm max-[720px]:flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" :aria-label="t('chat.back')">
 						<BaseIcon name="arrow-left" :size="18" />
 					</RouterLink>
 					<BaseAvatar :name="selected.friendUsername" :src="apiAssetUrl(selected.avatarUrl)" :status="selected.online ? 'online' : 'offline'" size="md" />
-					<div class="head-info">
-						<h2 class="head-name">{{ selected.friendUsername }}</h2>
-						<span class="friend-meta" :class="{ online: selected.online }">{{ formatLastSeen(selected.online, selected.lastSeenAt) }}</span>
+					<div class="flex-1 min-w-0 flex flex-col">
+						<h2 class="m-0 text-[15px] font-extrabold overflow-hidden text-ellipsis whitespace-nowrap">{{ selected.friendUsername }}</h2>
+						<span class="text-[11.5px]" :class="selected.online ? 'text-on-success-container font-bold' : 'text-outline'">{{ formatLastSeen(selected.online, selected.lastSeenAt) }}</span>
 					</div>
 					<BaseButton :to="{ name: 'user-profile', params: { username: selected.friendUsername } }" variant="ghost" size="sm" pill>
 						{{ t('chat.viewProfile') }}
 					</BaseButton>
 				</header>
 
-				<p v-if="!connected" class="connection" role="status">{{ t('chat.reconnecting') }}</p>
+				<p v-if="!connected" class="mt-2 mx-0 mb-0 text-xs text-outline" role="status">{{ t('chat.reconnecting') }}</p>
 
-				<div ref="scroller" class="messages" role="log" :aria-label="t('chat.historyLabel', { name: selected.friendUsername })" tabindex="0">
+				<div ref="scroller" class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 py-3.5 px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" role="log" :aria-label="t('chat.historyLabel', { name: selected.friendUsername })" tabindex="0">
 					<ListSkeleton v-if="messagesStatus === 'loading'" :label="t('chat.loading')" />
 					<BaseAlert v-else-if="messagesStatus === 'error'" @retry="openConversation">{{ t('chat.loadError') }}</BaseAlert>
 					<template v-else>
-						<div v-if="hasMore" class="older">
+						<div v-if="hasMore" class="flex justify-center mb-2">
 							<BaseButton variant="outline" size="sm" pill :disabled="loadingOlder" @click="loadOlder">{{ t('chat.loadOlder') }}</BaseButton>
 						</div>
-						<p v-if="!messages.length" class="empty-hint">{{ t('chat.empty', { name: selected.friendUsername }) }}</p>
-						<div v-for="message in messages" :key="message.id" class="bubble-row" :class="{ mine: message.senderId === myId }">
-							<div class="bubble">
+						<p v-if="!messages.length" class="m-auto text-center text-sm text-outline">{{ t('chat.empty', { name: selected.friendUsername }) }}</p>
+						<div v-for="message in messages" :key="message.id" class="flex" :class="{ 'justify-end': message.senderId === myId }">
+							<div
+								class="max-w-[min(75%,520px)] py-2 px-3 border"
+								:class="message.senderId === myId ? 'rounded-[16px_16px_4px_16px] bg-primary border-primary text-on-primary' : 'rounded-[16px_16px_16px_4px] bg-surface border-border-subtle'"
+							>
 								<span class="sr-only">{{ message.senderId === myId ? t('chat.you') : selected.friendUsername }}:</span>
-								<p class="bubble-text">{{ message.body }}</p>
-								<time class="bubble-time" :datetime="message.createdAt">{{ formatMessageTime(message.createdAt) }}</time>
+								<p class="m-0 text-md leading-[1.4] whitespace-pre-wrap wrap-anywhere">{{ message.body }}</p>
+								<time
+									class="block mt-0.5 text-2xs text-right"
+									:class="message.senderId === myId ? 'text-[rgba(255,255,255,0.85)]' : 'text-outline'"
+									:datetime="message.createdAt"
+								>{{ formatMessageTime(message.createdAt) }}</time>
 							</div>
 						</div>
 					</template>
 				</div>
 
-				<form class="composer" @submit.prevent="send">
+				<form class="flex items-end gap-2.5 pt-3 border-t border-border-subtle" @submit.prevent="send">
 					<label :for="inputId" class="sr-only">{{ t('chat.inputLabel', { name: selected.friendUsername }) }}</label>
 					<textarea
 						:id="inputId"
 						ref="input"
 						v-model="draft"
-						class="composer-input"
-						:class="{ invalid: !!sendError }"
+						class="flex-1 min-h-[42px] max-h-[140px] resize-y py-2.5 px-3.5 rounded-md border bg-surface-raised text-on-surface font-[inherit] leading-[inherit] text-md focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--color-focus-ring)]"
+						:class="sendError ? 'border-error' : 'border-border-strong'"
 						rows="1"
 						:maxlength="CHAT_MESSAGE_MAX"
 						:placeholder="t('chat.placeholder', { name: selected.friendUsername })"
@@ -81,17 +95,17 @@
 						@keydown.enter.exact.prevent="send"
 					></textarea>
 					<BaseButton type="submit" :disabled="sending || !draft.trim()" :aria-label="t('chat.send')">
-						<BaseIcon name="send" :size="16" /><span class="send-text">{{ t('chat.send') }}</span>
+						<BaseIcon name="send" :size="16" /><span class="max-[720px]:sr-only">{{ t('chat.send') }}</span>
 					</BaseButton>
 				</form>
-				<p v-if="sendError" :id="errorId" class="composer-error" role="alert">{{ sendError }}</p>
-				<p v-else :id="counterId" class="composer-hint" :class="{ warn: draftLength > CHAT_MESSAGE_MAX - 100 }">
+				<p v-if="sendError" :id="errorId" class="mt-1.5 mx-0 mb-0 text-2xs text-error" role="alert">{{ sendError }}</p>
+				<p v-else :id="counterId" class="mt-1.5 mx-0 mb-0 text-2xs" :class="draftLength > CHAT_MESSAGE_MAX - 100 ? 'text-error' : 'text-outline'">
 					{{ t('chat.counter', { n: draftLength, max: CHAT_MESSAGE_MAX }) }}
 				</p>
 			</template>
 
 			<BaseAlert v-else-if="username && status === 'ready'">{{ t('chat.notFriend', { name: username }) }}</BaseAlert>
-			<div v-else class="placeholder">
+			<div v-else class="flex-1 flex flex-col items-center justify-center gap-2 text-outline text-sm">
 				<BaseIcon name="message" :size="32" />
 				<p>{{ t('chat.pickFriend') }}</p>
 			</div>
@@ -298,298 +312,3 @@ function formatMessageTime(iso: string) {
 	return date.toLocaleString(locale.value, sameDay ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 </script>
-
-<style scoped>
-	.chat {
-		display: grid;
-		grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
-		gap: 18px;
-		height: calc(100vh - 220px);
-		min-height: 420px;
-	}
-
-	.conversations,
-	.conversation {
-		display: flex;
-		flex-direction: column;
-		min-height: 0;
-	}
-
-	.panel-title {
-		font-size: var(--text-lg);
-		font-weight: 800;
-		margin: 0 0 12px;
-	}
-
-	.friend-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 6px;
-		overflow-y: auto;
-	}
-
-	.friend {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 9px 10px;
-		border-radius: var(--radius-md);
-		color: inherit;
-		text-decoration: none;
-		border: 1px solid transparent;
-	}
-
-	.friend:hover {
-		background: var(--color-fill-muted);
-	}
-
-	.friend.active {
-		background: var(--color-surface);
-		border-color: var(--color-border-strong);
-	}
-
-	.friend:focus-visible,
-	.back:focus-visible,
-	.messages:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-	}
-
-	.friend-info {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-
-	.friend-name {
-		font-size: 13.5px;
-		font-weight: 700;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.friend-meta {
-		font-size: 11.5px;
-		color: var(--color-outline);
-	}
-
-	.friend-meta.online {
-		color: var(--color-on-success-container);
-		font-weight: 700;
-	}
-
-	.unread {
-		min-width: 20px;
-		padding: 2px 6px;
-		border-radius: var(--radius-pill);
-		background: var(--color-primary);
-		color: var(--color-on-primary);
-		font-family: var(--font-mono);
-		font-size: var(--text-2xs);
-		font-weight: 700;
-		text-align: center;
-	}
-
-	.conversation-head {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding-bottom: 12px;
-		border-bottom: 1px solid var(--color-border-subtle);
-	}
-
-	.back {
-		display: none;
-		color: var(--color-outline);
-		border-radius: var(--radius-sm);
-	}
-
-	.head-info {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-
-	.head-name {
-		margin: 0;
-		font-size: 15px;
-		font-weight: 800;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.connection {
-		margin: 8px 0 0;
-		font-size: var(--text-xs);
-		color: var(--color-outline);
-	}
-
-	.messages {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: 14px 2px;
-	}
-
-	.older {
-		display: flex;
-		justify-content: center;
-		margin-bottom: 8px;
-	}
-
-	.bubble-row {
-		display: flex;
-	}
-
-	.bubble-row.mine {
-		justify-content: flex-end;
-	}
-
-	.bubble {
-		max-width: min(75%, 520px);
-		padding: 8px 12px;
-		border-radius: 16px 16px 16px 4px;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border-subtle);
-	}
-
-	.mine .bubble {
-		border-radius: 16px 16px 4px 16px;
-		background: var(--color-primary);
-		border-color: var(--color-primary);
-		color: var(--color-on-primary);
-	}
-
-	.bubble-text {
-		margin: 0;
-		font-size: var(--text-md);
-		line-height: 1.4;
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-
-	.bubble-time {
-		display: block;
-		margin-top: 2px;
-		font-size: var(--text-2xs);
-		color: var(--color-outline);
-		text-align: right;
-	}
-
-	.mine .bubble-time {
-		color: rgba(255, 255, 255, 0.85);
-	}
-
-	.composer {
-		display: flex;
-		align-items: flex-end;
-		gap: 10px;
-		padding-top: 12px;
-		border-top: 1px solid var(--color-border-subtle);
-	}
-
-	.composer-input {
-		flex: 1;
-		min-height: 42px;
-		max-height: 140px;
-		resize: vertical;
-		padding: 10px 14px;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--color-border-strong);
-		background: var(--color-surface-raised);
-		color: var(--color-on-surface);
-		font: inherit;
-		font-size: var(--text-md);
-	}
-
-	.composer-input:focus {
-		outline: none;
-		border-color: var(--color-primary);
-		box-shadow: 0 0 0 3px var(--color-focus-ring);
-	}
-
-	.composer-input.invalid {
-		border-color: var(--color-error);
-	}
-
-	.composer-hint,
-	.composer-error {
-		margin: 6px 0 0;
-		font-size: var(--text-2xs);
-		color: var(--color-outline);
-	}
-
-	.composer-hint.warn,
-	.composer-error {
-		color: var(--color-error);
-	}
-
-	.empty-hint {
-		margin: 0;
-		font-size: var(--text-sm);
-		color: var(--color-outline);
-	}
-
-	.empty-hint p {
-		margin: 0 0 12px;
-	}
-
-	.messages .empty-hint {
-		margin: auto;
-		text-align: center;
-	}
-
-	.placeholder {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		color: var(--color-outline);
-		font-size: var(--text-sm);
-	}
-
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
-	}
-
-	/* Phones: one column. The list shows until a friend is picked, then only the conversation with a back arrow. */
-	@media (max-width: 720px) {
-		.chat {
-			grid-template-columns: minmax(0, 1fr);
-			height: calc(100vh - 230px);
-		}
-
-		.chat.has-selection .conversations,
-		.chat:not(.has-selection) .conversation {
-			display: none;
-		}
-
-		.back {
-			display: flex;
-		}
-
-		.send-text {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip: rect(0 0 0 0);
-		}
-	}
-</style>

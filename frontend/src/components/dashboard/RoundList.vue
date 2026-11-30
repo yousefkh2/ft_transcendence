@@ -1,20 +1,24 @@
 <template>
-	<div class="round-list">
-		<div v-for="round in rows" :key="round.sessionId" class="round-row">
-			<div class="round-badge" :class="round.result" :title="resultLabel(round.result)">
+	<div class="grid gap-2.5">
+		<div v-for="round in rows" :key="round.sessionId" class="flex items-center gap-3.5 px-[15px] py-[13px] rounded-[13px] bg-surface border border-border-subtle">
+			<div
+				class="w-9 h-9 flex-none rounded-sm grid place-items-center font-mono font-bold text-2xs text-on-primary"
+				:class="BADGE_COLORS[round.result]"
+				:title="resultLabel(round.result)"
+			>
 				<BaseIcon v-if="round.result !== 'pending'" :name="round.result === 'won' ? 'check' : 'close'" :size="16" />
 				<span v-else aria-hidden="true">-</span>
-				<span class="visually-hidden">{{ resultLabel(round.result) }}</span>
+				<span class="sr-only">{{ resultLabel(round.result) }}</span>
 			</div>
-			<div class="round-info">
-				<div class="round-mode">{{ round.mode }}</div>
-				<div class="round-when">{{ round.details }}</div>
-				<div v-if="round.partner" class="round-partner">
+			<div class="flex-1 min-w-0">
+				<div class="text-md font-bold">{{ round.mode }}</div>
+				<div class="text-[12.5px] text-outline">{{ round.details }}</div>
+				<div v-if="round.partner" class="text-[12.5px] text-outline wrap-anywhere">
 					{{ partnerText.before }}<RouterLink :to="{ name: 'user-profile', params: { username: round.partner } }">{{ round.partner }}</RouterLink>{{ partnerText.after }}
 				</div>
-				<div v-else class="round-partner">{{ t('rounds.deletedPartner') }}</div>
+				<div v-else class="text-[12.5px] text-outline wrap-anywhere">{{ t('rounds.deletedPartner') }}</div>
 			</div>
-			<div v-if="round.xp" class="round-xp">+{{ t('common.xp', { xp: formatNumber(round.xp) }) }}</div>
+			<div v-if="round.xp" class="flex-none font-mono text-sm font-bold text-success">+{{ t('common.xp', { xp: formatNumber(round.xp) }) }}</div>
 		</div>
 	</div>
 </template>
@@ -37,6 +41,8 @@ const partnerText = computed(() => {
 	const [before = '', after = ''] = t('rounds.partner', { name: NAME_MARK }).split(NAME_MARK);
 	return { before, after };
 });
+
+const BADGE_COLORS = { won: 'bg-success', lost: 'bg-tertiary', pending: 'bg-outline' };
 
 // The badge shows a language-neutral icon; the word is for screen readers and the tooltip.
 function resultLabel(result: 'won' | 'lost' | 'pending') {
@@ -73,74 +79,3 @@ const rows = computed(() =>
 	})),
 );
 </script>
-
-<style scoped>
-	.round-list {
-		display: grid;
-		gap: 10px;
-	}
-
-	.round-row {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 13px 15px;
-		border-radius: 13px;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border-subtle);
-	}
-
-	.round-badge {
-		width: 36px;
-		height: 36px;
-		flex: none;
-		border-radius: 10px;
-		display: grid;
-		place-items: center;
-		font-family: var(--font-mono);
-		font-weight: 700;
-		font-size: var(--text-2xs);
-		color: var(--color-on-primary);
-	}
-
-	.round-badge.won {
-		background: var(--color-success);
-	}
-
-	.round-badge.lost {
-		background: var(--color-tertiary);
-	}
-
-	.round-badge.pending {
-		background: var(--color-outline);
-	}
-
-	.round-info {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.round-mode {
-		font-size: var(--text-md);
-		font-weight: 700;
-	}
-
-	.round-partner {
-		font-size: 12.5px;
-		color: var(--color-outline);
-		overflow-wrap: anywhere;
-	}
-
-	.round-xp {
-		flex: none;
-		font-family: var(--font-mono);
-		font-size: var(--text-sm);
-		font-weight: 700;
-		color: var(--color-success);
-	}
-
-	.round-when {
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-</style>

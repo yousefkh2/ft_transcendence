@@ -1,10 +1,10 @@
 <template>
 	<BaseCard tag="section" aria-labelledby="edit-profile-title">
-		<h2 id="edit-profile-title">{{ t('editProfile.title') }}</h2>
+		<h2 id="edit-profile-title" class="mt-0 mx-0 mb-4 text-lg font-extrabold">{{ t('editProfile.title') }}</h2>
 
-		<div class="forms">
-			<form class="form" novalidate @submit.prevent="saveDetails">
-				<h3>{{ t('editProfile.details') }}</h3>
+		<div class="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-7">
+			<form class="grid content-start gap-3.5" novalidate @submit.prevent="saveDetails">
+				<h3 class="m-0 text-md font-bold">{{ t('editProfile.details') }}</h3>
 				<BaseAlert v-if="detailsNotice" variant="success">{{ detailsNotice }}</BaseAlert>
 				<BaseAlert v-if="detailsError">{{ detailsError }}</BaseAlert>
 				<BaseInput v-model="details.username" :label="t('common.username')" autocomplete="username" :error="detailsErrors.username" />
@@ -19,13 +19,13 @@
 					:hint="t('editProfile.emailPasswordHint')"
 					:error="detailsErrors.currentPassword"
 				/>
-				<BaseButton type="submit" size="sm" pill class="submit" :disabled="!detailsChanged || savingDetails">
+				<BaseButton type="submit" size="sm" pill class="justify-self-start" :disabled="!detailsChanged || savingDetails">
 					{{ savingDetails ? t('common.saving') : t('editProfile.save') }}
 				</BaseButton>
 			</form>
 
-			<form class="form" novalidate @submit.prevent="savePassword">
-				<h3>{{ t('editProfile.changePassword') }}</h3>
+			<form class="grid content-start gap-3.5" novalidate @submit.prevent="savePassword">
+				<h3 class="m-0 text-md font-bold">{{ t('editProfile.changePassword') }}</h3>
 				<BaseAlert v-if="passwordNotice" variant="success">{{ passwordNotice }}</BaseAlert>
 				<BaseAlert v-if="passwordError">{{ passwordError }}</BaseAlert>
 				<!-- Hidden on purpose: tells password managers (and Chrome) which account the new password belongs to. -->
@@ -52,7 +52,7 @@
 					autocomplete="new-password"
 					:error="passwordErrors.repeat"
 				/>
-				<BaseButton type="submit" size="sm" pill class="submit" :disabled="savingPassword">
+				<BaseButton type="submit" size="sm" pill class="justify-self-start" :disabled="savingPassword">
 					{{ savingPassword ? t('common.saving') : t('editProfile.changePassword') }}
 				</BaseButton>
 			</form>
@@ -161,33 +161,3 @@ async function savePassword() {
 	}
 }
 </script>
-
-<style scoped>
-	h2 {
-		margin: 0 0 16px;
-		font-size: var(--text-lg);
-		font-weight: 800;
-	}
-
-	h3 {
-		margin: 0;
-		font-size: var(--text-md);
-		font-weight: 700;
-	}
-
-	.forms {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: 28px;
-	}
-
-	.form {
-		display: grid;
-		align-content: start;
-		gap: 14px;
-	}
-
-	.submit {
-		justify-self: start;
-	}
-</style>
