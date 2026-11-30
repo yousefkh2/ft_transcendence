@@ -1,14 +1,28 @@
 <template>
-	<Transition name="modal">
-		<div v-if="open" class="overlay" @click.self="close">
-			<div ref="dialogEl" class="modal" role="dialog" aria-modal="true" :aria-labelledby="labelledby">
-				<button type="button" class="close-btn" :aria-label="t('common.close')" @click="close">
-					<BaseIcon name="close" :size="16" />
-				</button>
-				<slot />
-			</div>
+	<!-- Overlay and dialog are created on every open, so their animations play each time it opens. -->
+	<div
+		v-if="open"
+		class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-[rgba(10,12,28,0.6)] backdrop-blur-[6px] animate-overlay-in motion-reduce:animate-none"
+		@click.self="close"
+	>
+		<div
+			ref="dialogEl"
+			class="relative w-full max-w-[400px] max-h-full overflow-y-auto px-9 py-10 rounded-[28px] bg-[rgba(255,255,255,0.86)] backdrop-blur-[20px] border border-[rgba(255,255,255,0.5)] shadow-lg animate-modal-in motion-reduce:animate-none [@media(max-height:800px)]:py-7"
+			role="dialog"
+			aria-modal="true"
+			:aria-labelledby="labelledby"
+		>
+			<button
+				type="button"
+				class="absolute top-4 right-4 z-[2] w-8 h-8 flex items-center justify-center border-none rounded-[50%] bg-[rgba(17,28,45,0.06)] text-on-surface-variant cursor-pointer transition-[background] duration-150 ease-[ease] hover:bg-[rgba(17,28,45,0.12)]"
+				:aria-label="t('common.close')"
+				@click="close"
+			>
+				<BaseIcon name="close" :size="16" />
+			</button>
+			<slot />
 		</div>
-	</Transition>
+	</div>
 </template>
 
 <script setup lang="ts">
@@ -30,91 +44,3 @@ function close() {
 
 useDialog(open, dialogEl, close);
 </script>
-
-<style scoped>
-	.overlay {
-		position: fixed;
-		inset: 0;
-		z-index: 200;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 16px;
-		background: rgba(10, 12, 28, 0.6);
-		backdrop-filter: blur(6px);
-		-webkit-backdrop-filter: blur(6px);
-	}
-
-	.modal {
-		position: relative;
-		width: 100%;
-		max-width: 400px;
-		max-height: 100%;
-		overflow-y: auto;
-		padding: 40px 36px;
-		border-radius: 28px;
-		background: rgba(255, 255, 255, 0.86);
-		backdrop-filter: blur(20px);
-		-webkit-backdrop-filter: blur(20px);
-		border: 1px solid rgba(255, 255, 255, 0.5);
-		box-shadow: var(--shadow-lg);
-	}
-
-	.close-btn {
-		position: absolute;
-		top: 16px;
-		right: 16px;
-		z-index: 2;
-		width: 32px;
-		height: 32px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border: none;
-		border-radius: 50%;
-		background: rgba(17, 28, 45, 0.06);
-		color: var(--color-on-surface-variant);
-		cursor: pointer;
-		transition: background 0.15s ease;
-	}
-
-	.close-btn:hover {
-		background: rgba(17, 28, 45, 0.12);
-	}
-
-	.modal-enter-active {
-		animation: overlay-in 0.22s ease;
-	}
-
-	.modal-enter-active .modal {
-		animation: modal-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-	}
-
-	@keyframes overlay-in {
-		from {
-			opacity: 0;
-		}
-	}
-
-	@keyframes modal-in {
-		from {
-			opacity: 0;
-			transform: translateY(24px) scale(0.96);
-		}
-	}
-
-	/* Short windows: less padding, so tall dialogs fit without scrolling. */
-	@media (max-height: 800px) {
-		.modal {
-			padding-top: 28px;
-			padding-bottom: 28px;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.modal-enter-active,
-		.modal-enter-active .modal {
-			animation: none;
-		}
-	}
-</style>

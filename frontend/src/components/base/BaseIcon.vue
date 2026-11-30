@@ -1,6 +1,6 @@
 <template>
 	<svg
-		class="icon"
+		class="flex-none inline-block align-middle"
 		:width="size"
 		:height="size"
 		viewBox="0 0 24 24"
@@ -64,11 +64,3 @@ withDefaults(
 	{ size: 18, label: undefined },
 );
 </script>
-
-<style scoped>
-	.icon {
-		flex: none;
-		display: inline-block;
-		vertical-align: middle;
-	}
-</style>
