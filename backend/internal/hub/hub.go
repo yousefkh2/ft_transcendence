@@ -72,7 +72,14 @@ type Hub struct {
 	roles          RoleResolver
 	lobbyWatchers  map[string]map[string]*LobbyWatcher
 	lobbyReady     map[string]map[string]bool
-	lobbyStarting  map[string]bool
+	// lobbyStarting: the 5-second countdown is running.
+	lobbyStarting map[string]bool
+	// lobbyStarted: lobby.started was sent and the players are switching to the game. Leaving the
+	// lobby socket is then part of the switch, so it must not remove the player from the lobby.
+	// Removed when the round is saved or abandoned.
+	lobbyStarted map[string]bool
+	// gameJoinTimeout: how long both players have after lobby.started to join the game room.
+	gameJoinTimeout time.Duration
 	// Voice chat per lobby: code -> userID -> connection, and who has a working microphone.
 	voicePeers     map[string]map[string]*Player
 	voiceConnected map[string]map[string]bool
@@ -85,20 +92,27 @@ type Hub struct {
 	chatClients map[string]map[*Player]struct{}
 	// SaveMatch stores a finished round in the match history. Tests replace it; nil saves nothing.
 	SaveMatch func(code string, startedAt, endedAt time.Time, endReason string, failedChecks int) error
+	// AbandonMatch deletes a lobby whose round never began. Tests replace it; nil does nothing.
+	AbandonMatch func(code string) error
 }
+
+// defaultGameJoinTimeout is long enough for a slow computer to load the game scene.
+const defaultGameJoinTimeout = 30 * time.Second
 
 func NewHub(pool *pgxpool.Pool) *Hub {
 	return &Hub{
-		rooms:          make(map[string]*Room),
-		allowedOrigins: []string{"localhost:5173"},
-		db:             pool,
-		roles:          &pooledRoleResolver{pool: pool},
-		lobbyWatchers:  make(map[string]map[string]*LobbyWatcher),
-		lobbyReady:     make(map[string]map[string]bool),
-		lobbyStarting:  make(map[string]bool),
-		voicePeers:     make(map[string]map[string]*Player),
-		voiceConnected: make(map[string]map[string]bool),
-		chatClients:    make(map[string]map[*Player]struct{}),
+		rooms:           make(map[string]*Room),
+		allowedOrigins:  []string{"localhost:5173"},
+		db:              pool,
+		roles:           &pooledRoleResolver{pool: pool},
+		lobbyWatchers:   make(map[string]map[string]*LobbyWatcher),
+		lobbyReady:      make(map[string]map[string]bool),
+		lobbyStarting:   make(map[string]bool),
+		lobbyStarted:    make(map[string]bool),
+		gameJoinTimeout: defaultGameJoinTimeout,
+		voicePeers:      make(map[string]map[string]*Player),
+		voiceConnected:  make(map[string]map[string]bool),
+		chatClients:     make(map[string]map[*Player]struct{}),
 		// Set VOICE_REQUIRED=false to test without microphones (e.g. from the Godot editor).
 		voiceRequired: strings.TrimSpace(os.Getenv("VOICE_REQUIRED")) != "false",
 		isLobbyMember: func(ctx context.Context, code, userID string) (bool, error) {
@@ -116,21 +130,26 @@ func NewHub(pool *pgxpool.Pool) *Hub {
 		SaveMatch: func(code string, startedAt, endedAt time.Time, endReason string, failedChecks int) error {
 			return db.FinishMatch(context.Background(), pool, code, startedAt, endedAt, endReason, failedChecks)
 		},
+		AbandonMatch: func(code string) error {
+			return db.AbandonLobby(context.Background(), pool, code)
+		},
 	}
 }
 
 func NewHubWithOrigins(origins []string, roles RoleResolver) *Hub {
 	return &Hub{
-		rooms:          make(map[string]*Room),
-		allowedOrigins: origins,
-		roles:          roles,
-		lobbyWatchers:  make(map[string]map[string]*LobbyWatcher),
-		lobbyReady:     make(map[string]map[string]bool),
-		lobbyStarting:  make(map[string]bool),
-		voicePeers:     make(map[string]map[string]*Player),
-		voiceConnected: make(map[string]map[string]bool),
-		chatClients:    make(map[string]map[*Player]struct{}),
-		voiceRequired:  true,
+		rooms:           make(map[string]*Room),
+		allowedOrigins:  origins,
+		roles:           roles,
+		lobbyWatchers:   make(map[string]map[string]*LobbyWatcher),
+		lobbyReady:      make(map[string]map[string]bool),
+		lobbyStarting:   make(map[string]bool),
+		lobbyStarted:    make(map[string]bool),
+		gameJoinTimeout: defaultGameJoinTimeout,
+		voicePeers:      make(map[string]map[string]*Player),
+		voiceConnected:  make(map[string]map[string]bool),
+		chatClients:     make(map[string]map[*Player]struct{}),
+		voiceRequired:   true,
 		isLobbyMember: func(ctx context.Context, code, userID string) (bool, error) {
 			_, _, err := roles.GetParticipantRole(ctx, code, userID)
 			if errors.Is(err, db.ErrNotInLobby) {
@@ -309,7 +328,7 @@ func (h *Hub) handleLobbyReady(ctx context.Context, conn *websocket.Conn, messag
 	} else {
 		delete(h.lobbyReady[code], subscribedUserID)
 	}
-	start := len(h.lobbyReady[code]) == db.LobbyCapacity && !h.lobbyStarting[code]
+	start := len(h.lobbyReady[code]) == db.LobbyCapacity && !h.lobbyStarting[code] && !h.lobbyStarted[code]
 	if start {
 		h.lobbyStarting[code] = true
 	}
@@ -325,8 +344,13 @@ func (h *Hub) startLobbyCountdown(code string) {
 	for countdown := 5; countdown >= 0; countdown-- {
 		h.mu.Lock()
 		stillReady := len(h.lobbyReady[code]) == db.LobbyCapacity
-		if !stillReady {
-			h.lobbyStarting[code] = false
+		if !stillReady || countdown == 0 {
+			delete(h.lobbyStarting, code)
+		}
+		if stillReady && countdown == 0 {
+			// Decided under the same lock as the last ready check: a player who leaves now is
+			// either still removed from the lobby, or counted as part of the started match.
+			h.lobbyStarted[code] = true
 		}
 		h.mu.Unlock()
 		if !stillReady {
@@ -350,6 +374,43 @@ func (h *Hub) startLobbyCountdown(code string) {
 		RoomCode: code,
 		Message:  "match started",
 	})
+	time.AfterFunc(h.gameJoinTimeout, func() { h.abandonIfNotJoined(code) })
+}
+
+// abandonIfNotJoined cleans up a started match that never began because a player did not reach
+// the game room (closed the tab, lost the connection while loading). Without it the lobby would
+// stay "active" in the database forever and the other player would wait in the room alone.
+func (h *Hub) abandonIfNotJoined(code string) {
+	h.mu.Lock()
+	room := h.rooms[code]
+	if room != nil && !room.startedAt.IsZero() {
+		// Both players joined: the round runs and finishRoom cleans up.
+		h.mu.Unlock()
+		return
+	}
+	delete(h.lobbyStarted, code)
+	var waiting []*Player
+	if room != nil {
+		for _, player := range room.players {
+			waiting = append(waiting, player)
+		}
+		delete(h.rooms, code)
+	}
+	h.mu.Unlock()
+
+	log.Printf("match %s abandoned: not every player joined the game in time", code)
+	if h.AbandonMatch != nil {
+		if err := h.AbandonMatch(code); err != nil {
+			log.Printf("failed to abandon lobby %s: %v", code, err)
+		}
+	}
+	for _, player := range waiting {
+		_ = player.send(context.Background(), model.ServerMessage{
+			Type:     "player.disconnected",
+			RoomCode: code,
+			Message:  "The other player did not join the game",
+		})
+	}
 }
 
 func (h *Hub) handleLobbySubscribe(ctx context.Context, conn *websocket.Conn, message model.ClientMessage, watcherID string, subscribedLobby, subscribedUserID *string) {
@@ -460,7 +521,7 @@ func (h *Hub) leaveLobby(code, userID, watcherID string) {
 	}
 
 	h.mu.Lock()
-	matchStarted := h.lobbyStarting[code]
+	matchStarted := h.lobbyStarted[code]
 	h.removeLobbyWatcherLocked(code, watcherID)
 	delete(h.lobbyReady[code], userID)
 	if len(h.lobbyReady[code]) == 0 {
@@ -938,6 +999,7 @@ func (h *Hub) finishRoom(room *Room, endReason string) {
 	if room.endTimer != nil {
 		room.endTimer.Stop()
 	}
+	delete(h.lobbyStarted, room.code)
 	startedAt := room.startedAt
 	failedChecks := room.failedChecks
 	h.mu.Unlock()

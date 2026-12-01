@@ -385,9 +385,10 @@ func LeaveLobby(ctx context.Context, pool *pgxpool.Pool, code, userID string) er
 	}
 	defer tx.Rollback(ctx)
 
+	// A finished round is match history: leaving it must not delete the round or its players.
 	var sessionID, hostUserID string
 	err = tx.QueryRow(ctx,
-		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 FOR UPDATE`,
+		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 AND status <> 'completed' FOR UPDATE`,
 		code,
 	).Scan(&sessionID, &hostUserID)
 	if err != nil {
@@ -420,9 +421,10 @@ func RemoveDisconnectedParticipant(ctx context.Context, pool *pgxpool.Pool, code
 	}
 	defer tx.Rollback(ctx)
 
+	// A finished round is match history: a late disconnect must not remove its players.
 	var sessionID, hostUserID string
 	if err := tx.QueryRow(ctx,
-		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 FOR UPDATE`,
+		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 AND status <> 'completed' FOR UPDATE`,
 		code,
 	).Scan(&sessionID, &hostUserID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -475,6 +477,14 @@ func RemoveDisconnectedParticipant(ctx context.Context, pool *pgxpool.Pool, code
 	}
 
 	return tx.Commit(ctx)
+}
+
+// AbandonLobby deletes a lobby whose match started but never really began, for example because
+// a player closed the tab during the switch to the game. Nothing is saved, so the round does not
+// show up in anyone's match history. A finished round is never touched.
+func AbandonLobby(ctx context.Context, pool *pgxpool.Pool, code string) error {
+	_, err := pool.Exec(ctx, `DELETE FROM game_sessions WHERE code = $1 AND status <> 'completed'`, code)
+	return err
 }
 
 func GetParticipantRole(ctx context.Context, pool *pgxpool.Pool, code, userID string) (sessionID, role string, err error) {
