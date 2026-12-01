@@ -30,6 +30,7 @@ func main() {
 	chatHandler := &handler.ChatHandler{DB: pool, Push: hub.PushChat}
 
 	e := echo.New()
+	e.HTTPErrorHandler = middleware.ErrorHandler(e)
 	e.Use(echomw.Recover())
 	e.Use(middleware.WithCors)
 	e.GET("/", handler.HandleRoot)
