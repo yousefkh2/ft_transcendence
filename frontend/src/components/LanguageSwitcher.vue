@@ -1,8 +1,8 @@
 <template>
-	<div class="switcher">
+	<div class="relative inline-flex items-center gap-1.5 px-2.5 h-[34px] rounded-pill border border-border-strong bg-surface-raised text-on-surface-variant focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
 		<BaseIcon name="globe" :size="16" />
 		<!-- Named directly: a wrapping <label> would add all option names to the select's name. -->
-		<select name="language" :value="locale" :aria-label="t('common.language')" @change="onChange">
+		<select class="appearance-none border-none bg-transparent text-inherit font-[inherit] leading-[inherit] text-sm font-bold cursor-pointer focus:outline-none" name="language" :value="locale" :aria-label="t('common.language')" @change="onChange">
 			<option v-for="option in LOCALES" :key="option.code" :value="option.code" :lang="option.code">
 				{{ option.name }}
 			</option>
@@ -19,38 +19,3 @@ function onChange(event: Event) {
 	setLocale((event.target as HTMLSelectElement).value as Locale);
 }
 </script>
-
-<style scoped>
-	.switcher {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 0 10px;
-		height: 34px;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--color-border-strong);
-		background: var(--color-surface-raised);
-		color: var(--color-on-surface-variant);
-	}
-
-	select {
-		appearance: none;
-		border: none;
-		background: none;
-		color: inherit;
-		font: inherit;
-		font-size: var(--text-sm);
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	select:focus {
-		outline: none;
-	}
-
-	.switcher:focus-within {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-	}
-</style>

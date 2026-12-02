@@ -1,5 +1,5 @@
 <template>
-	<div class="landing">
+	<div class="bg-surface text-on-surface font-display min-h-screen">
 		<Navbar @open-auth="openAuth" />
 		<main id="main" tabindex="-1">
 			<Hero @open-auth="openAuth" />
@@ -30,13 +30,3 @@ function openAuth(tab: 'login' | 'register') {
 	authOpen.value = true;
 }
 </script>
-
-<style scoped>
-	.landing {
-		background: var(--color-surface);
-		color: var(--color-on-surface);
-		font-family: var(--font-display);
-		min-height: 100vh;
-	}
-
-</style>

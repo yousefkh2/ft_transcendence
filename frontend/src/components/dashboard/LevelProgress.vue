@@ -1,16 +1,16 @@
 <template>
-	<BaseCard size="sm" class="level-card">
+	<BaseCard size="sm" class="grid gap-3">
 		<template v-if="level">
-			<div class="level-top">
-				<span class="level-badge" aria-hidden="true">{{ level.level }}</span>
-				<div class="level-text">
-					<span class="level-label">{{ t('level.label', { level: level.level }) }}</span>
-					<span class="level-sub">{{ t('level.toNext', { n: formatNumber(level.xpForNext - level.xpIntoLevel), level: level.level + 1 }) }}</span>
+			<div class="flex items-center gap-3">
+				<span class="grid place-items-center w-10 h-10 shrink-0 rounded-md bg-[linear-gradient(135deg,var(--color-primary),var(--color-primary-container))] text-on-primary font-mono font-extrabold text-lg" aria-hidden="true">{{ level.level }}</span>
+				<div class="flex-1 min-w-0 flex flex-col">
+					<span class="font-extrabold text-[15px]">{{ t('level.label', { level: level.level }) }}</span>
+					<span class="text-[12.5px] text-outline">{{ t('level.toNext', { n: formatNumber(level.xpForNext - level.xpIntoLevel), level: level.level + 1 }) }}</span>
 				</div>
-				<span class="level-xp">{{ t('level.progress', { xp: formatNumber(level.xpIntoLevel), needed: formatNumber(level.xpForNext) }) }}</span>
+				<span class="text-[12.5px] text-outline font-mono font-bold whitespace-nowrap">{{ t('level.progress', { xp: formatNumber(level.xpIntoLevel), needed: formatNumber(level.xpForNext) }) }}</span>
 			</div>
 			<div
-				class="bar"
+				class="h-2.5 rounded-pill bg-fill-muted overflow-hidden"
 				role="progressbar"
 				:aria-label="t('level.progressLabel', { level: level.level + 1 })"
 				aria-valuemin="0"
@@ -18,12 +18,12 @@
 				:aria-valuenow="level.xpIntoLevel"
 				:aria-valuetext="t('level.progress', { xp: level.xpIntoLevel, needed: level.xpForNext })"
 			>
-				<div class="bar-fill" :style="{ width: `${percent}%` }"></div>
+				<div class="h-full rounded-[inherit] bg-[linear-gradient(90deg,var(--color-primary),var(--color-primary-container))] transition-[width] duration-[400ms] ease-[ease] motion-reduce:transition-none" :style="{ width: `${percent}%` }"></div>
 			</div>
 		</template>
 		<template v-else>
 			<BaseSkeleton width="140px" height="1.2em" />
-			<BaseSkeleton class="bar-skeleton" width="100%" height="10px" shape="block" />
+			<BaseSkeleton class="mt-1" width="100%" height="10px" shape="block" />
 		</template>
 	</BaseCard>
 </template>
@@ -44,78 +44,3 @@ const percent = computed(() => {
 	return l && l.xpForNext > 0 ? Math.min(100, (l.xpIntoLevel / l.xpForNext) * 100) : 0;
 });
 </script>
-
-<style scoped>
-	.level-card {
-		display: grid;
-		gap: 12px;
-	}
-
-	.level-top {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-
-	.level-badge {
-		display: grid;
-		place-items: center;
-		width: 40px;
-		height: 40px;
-		flex-shrink: 0;
-		border-radius: var(--radius-md);
-		background: linear-gradient(135deg, var(--color-primary), var(--color-primary-container));
-		color: var(--color-on-primary);
-		font-family: var(--font-mono);
-		font-weight: 800;
-		font-size: var(--text-lg);
-	}
-
-	.level-text {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-
-	.level-label {
-		font-weight: 800;
-		font-size: 15px;
-	}
-
-	.level-sub,
-	.level-xp {
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-
-	.level-xp {
-		font-family: var(--font-mono);
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	.bar {
-		height: 10px;
-		border-radius: var(--radius-pill);
-		background: var(--color-fill-muted);
-		overflow: hidden;
-	}
-
-	.bar-fill {
-		height: 100%;
-		border-radius: inherit;
-		background: linear-gradient(90deg, var(--color-primary), var(--color-primary-container));
-		transition: width 0.4s ease;
-	}
-
-	.bar-skeleton {
-		margin-top: 4px;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.bar-fill {
-			transition: none;
-		}
-	}
-</style>

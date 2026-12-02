@@ -1,5 +1,5 @@
 <template>
-	<component :is="tag" class="card" :class="size">
+	<component :is="tag" class="bg-surface-raised border border-border-strong" :class="SIZES[size]">
 		<slot />
 	</component>
 </template>
@@ -12,33 +12,10 @@ withDefaults(
 	}>(),
 	{ tag: 'div', size: 'md' },
 );
+
+const SIZES = {
+	sm: 'p-5.5 rounded-[16px]',
+	md: 'p-6.5 rounded-[18px] max-[720px]:p-5',
+	lg: 'p-7 rounded-[16px] max-[720px]:p-5',
+};
 </script>
-
-<style scoped>
-	.card {
-		background: var(--color-surface-raised);
-		border: 1px solid var(--color-border-strong);
-	}
-
-	.sm {
-		padding: 22px;
-		border-radius: 16px;
-	}
-
-	.md {
-		padding: 26px;
-		border-radius: 18px;
-	}
-
-	.lg {
-		padding: 28px;
-		border-radius: 16px;
-	}
-
-	@media (max-width: 720px) {
-		.md,
-		.lg {
-			padding: 20px;
-		}
-	}
-</style>

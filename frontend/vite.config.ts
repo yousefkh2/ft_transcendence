@@ -1,11 +1,12 @@
 import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 
 // The backend: http://backend:8080 inside Docker (set in docker-compose.yml), localhost otherwise.
 const apiProxyTarget = process.env.API_PROXY_TARGET || "http://localhost:8080";
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), tailwindcss()],
   server: {
     host: "0.0.0.0",
     port: 5173,

@@ -1,7 +1,7 @@
 <template>
-	<div class="avatar-editor">
-		<input ref="fileInput" type="file" name="avatar" accept="image/*" class="file-input" tabindex="-1" aria-hidden="true" @change="onFileChosen" />
-		<div class="buttons">
+	<div class="grid gap-2 justify-items-end max-[720px]:justify-items-start">
+		<input ref="fileInput" type="file" name="avatar" accept="image/*" class="hidden" tabindex="-1" aria-hidden="true" @change="onFileChosen" />
+		<div class="flex gap-2">
 			<BaseButton size="sm" pill :disabled="busy" @click="fileInput?.click()">
 				<BaseIcon name="upload" :size="14" />
 				{{ profile?.avatarUrl ? t('avatar.change') : t('avatar.upload') }}
@@ -10,7 +10,7 @@
 				{{ t('avatar.remove') }}
 			</BaseButton>
 		</div>
-		<p class="status" role="status" aria-live="polite">{{ busy ? t('avatar.saving') : '' }}</p>
+		<p class="m-0 text-xs text-outline empty:hidden" role="status" aria-live="polite">{{ busy ? t('avatar.saving') : '' }}</p>
 		<BaseAlert v-if="error">{{ error }}</BaseAlert>
 	</div>
 </template>
@@ -67,36 +67,3 @@ function remove() {
 	save(deleteAvatar, t('avatar.removeError'));
 }
 </script>
-
-<style scoped>
-	.avatar-editor {
-		display: grid;
-		gap: 8px;
-		justify-items: end;
-	}
-
-	.file-input {
-		display: none;
-	}
-
-	.buttons {
-		display: flex;
-		gap: 8px;
-	}
-
-	.status {
-		margin: 0;
-		font-size: var(--text-xs);
-		color: var(--color-outline);
-	}
-
-	.status:empty {
-		display: none;
-	}
-
-	@media (max-width: 720px) {
-		.avatar-editor {
-			justify-items: start;
-		}
-	}
-</style>

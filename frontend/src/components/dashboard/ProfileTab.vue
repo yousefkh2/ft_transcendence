@@ -1,11 +1,11 @@
 <template>
-	<div class="profile">
+	<div class="grid gap-[22px]">
 		<ProfileHead :name="profile?.username" :src="apiAssetUrl(profile?.avatarUrl)">
-			<p v-if="profile" class="email">
+			<p v-if="profile" class="flex flex-wrap items-center gap-2 m-0 text-md text-on-surface-variant wrap-anywhere">
 				{{ profile.email }}
 				<BaseBadge icon="lock">{{ t('profile.onlyYou') }}</BaseBadge>
 			</p>
-			<p v-if="profile" class="member-since">
+			<p v-if="profile" class="mt-1.5 mx-0 mb-0 text-[12.5px] text-outline">
 				{{ t('profile.learning', { language: languageName(profile.learningLanguage), date: formatDate(profile.createdAt) }) }}
 			</p>
 			<template #actions>
@@ -25,11 +25,11 @@
 			:loading="historyStatus === 'loading'"
 		/>
 
-		<section class="panels">
+		<section class="grid grid-cols-[minmax(300px,1.6fr)_minmax(220px,1fr)] gap-[22px] items-start max-[720px]:grid-cols-1">
 			<BaseCard>
-				<div class="panel-header">
-					<h2>{{ t('profile.matchHistory') }}</h2>
-					<span v-if="historyStatus === 'ready'" class="count">
+				<div class="flex justify-between items-baseline mb-[18px]">
+					<h2 class="mt-0 mx-0 mb-0 text-lg font-extrabold">{{ t('profile.matchHistory') }}</h2>
+					<span v-if="historyStatus === 'ready'" class="text-[12.5px] text-outline">
 						{{ t('profile.rounds', { n: matches.length }) }}
 					</span>
 				</div>
@@ -38,22 +38,22 @@
 					{{ t('profile.historyError') }}
 				</BaseAlert>
 				<RoundList v-else-if="matches.length" :matches="matches" show-role />
-				<p v-else class="empty-hint">{{ t('overview.noRounds') }}</p>
+				<p v-else class="m-0 text-sm text-outline">{{ t('overview.noRounds') }}</p>
 			</BaseCard>
 
-			<BaseCard class="friends-card">
-				<h2>{{ t('profile.friends') }}</h2>
-				<div v-if="friendsStatus === 'loading'" class="friends-skeleton" role="status">
-					<span class="visually-hidden">{{ t('friends.loading') }}</span>
+			<BaseCard class="flex flex-col items-start">
+				<h2 class="mt-0 mx-0 mb-0 text-lg font-extrabold">{{ t('profile.friends') }}</h2>
+				<div v-if="friendsStatus === 'loading'" class="grid gap-2 mt-3.5 mx-0 mb-[18px]" role="status">
+					<span class="sr-only">{{ t('friends.loading') }}</span>
 					<BaseSkeleton shape="block" width="40px" height="30px" />
 					<BaseSkeleton width="50px" height="0.75em" />
 				</div>
-				<BaseAlert v-else-if="friendsStatus === 'error'" @retry="loadFriends">
+				<BaseAlert v-else-if="friendsStatus === 'error'" class="mt-3 mx-0 mb-4" @retry="loadFriends">
 					{{ t('profile.friendsError') }}
 				</BaseAlert>
 				<template v-else>
-					<div class="friends-count">{{ friends.length }}</div>
-					<p class="stat-sub">{{ t('profile.friendCount', { n: friends.length }) }}</p>
+					<div class="mt-3 mx-0 mb-0.5 text-2xl font-extrabold tracking-[-0.02em]">{{ friends.length }}</div>
+					<p class="mt-0 mx-0 mb-4 text-[12.5px] text-outline">{{ t('profile.friendCount', { n: friends.length }) }}</p>
 				</template>
 				<BaseButton :to="{ name: 'friends' }" variant="outline" size="sm" pill>{{ t('profile.manageFriends') }}</BaseButton>
 			</BaseCard>
@@ -110,97 +110,3 @@ onMounted(() => {
 	loadFriends();
 });
 </script>
-
-<style scoped>
-	.profile {
-		display: grid;
-		gap: 22px;
-	}
-
-	.email {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-		margin: 0;
-		font-size: var(--text-md);
-		color: var(--color-on-surface-variant);
-		overflow-wrap: anywhere;
-	}
-
-	.member-since {
-		margin: 6px 0 0;
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-
-	.stat-sub {
-		margin: 0;
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-
-	.panels {
-		display: grid;
-		grid-template-columns: minmax(300px, 1.6fr) minmax(220px, 1fr);
-		gap: 22px;
-		align-items: start;
-	}
-
-	.panel-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		margin-bottom: 18px;
-	}
-
-	h2 {
-		margin: 0;
-		font-size: var(--text-lg);
-		font-weight: 800;
-	}
-
-	.count {
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-
-	.friends-card {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-	}
-
-	.friends-count {
-		margin: 12px 0 2px;
-		font-size: var(--text-2xl);
-		font-weight: 800;
-		letter-spacing: -0.02em;
-	}
-
-	.friends-skeleton {
-		display: grid;
-		gap: 8px;
-		margin: 14px 0 18px;
-	}
-
-	.friends-card .stat-sub {
-		margin-bottom: 16px;
-	}
-
-	.friends-card :deep(.alert) {
-		margin: 12px 0 16px;
-	}
-
-	.empty-hint {
-		margin: 0;
-		font-size: var(--text-sm);
-		color: var(--color-outline);
-	}
-
-	@media (max-width: 720px) {
-		.panels {
-			grid-template-columns: 1fr;
-		}
-	}
-</style>

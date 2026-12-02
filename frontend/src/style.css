@@ -1,4 +1,24 @@
-:root {
+/*
+ * Tailwind without its Preflight reset: the pages rely on the browser's default spacing for headings,
+ * paragraphs and lists (for example the legal texts), and the reset would change them.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/*
+ * The LingoDash design tokens. Each one is a CSS variable and a Tailwind utility at the same time:
+ * --color-primary is var(--color-primary) and bg-primary / text-primary / border-primary.
+ * Tailwind's default palette, fonts, sizes, radii and shadows are removed, so only these exist.
+ * "static" keeps every variable in the CSS, also the ones no class uses yet.
+ */
+@theme static {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
   --color-primary: #4648d4;
   --color-primary-container: #6063ee;
   --color-on-primary: #ffffff;
@@ -49,62 +69,112 @@
   --shadow-md: 0 3px 8px rgba(17, 28, 45, 0.09);
   --shadow-lg: 0 50px 100px rgba(17, 28, 45, 0.4);
 
-  font-family: var(--font-display);
-  color: var(--color-on-surface);
-  background: var(--color-surface);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
+  /* Animations: used as animate-<name>. */
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+  --animate-overlay-in: overlay-in 0.22s ease;
+  --animate-modal-in: modal-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-glow-pulse: glow-pulse 5s ease-in-out infinite;
+  --animate-bolt-float: bolt-float 4s ease-in-out infinite;
+  --animate-chip-bob: chip-bob 3.6s ease-in-out infinite;
 
-* {
-  box-sizing: border-box;
-}
+  @keyframes skeleton {
+    50% {
+      opacity: 0.45;
+    }
+  }
 
-html {
-  scroll-behavior: smooth;
-}
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  @keyframes glow-pulse {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.5;
+    }
+    50% {
+      transform: scale(1.08);
+      opacity: 0.85;
+    }
+  }
+
+  @keyframes bolt-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-6deg);
+    }
+    50% {
+      transform: translateY(-14px) rotate(-3deg);
+    }
+  }
+
+  @keyframes chip-bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(24px) scale(0.96);
+    }
   }
 }
 
-/* Keeps anchored sections from sliding under the sticky landing navbar. */
-section[id] {
-  scroll-margin-top: 88px;
-}
+@layer base {
+  :root {
+    font-family: var(--font-display);
+    color: var(--color-on-surface);
+    background: var(--color-surface);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
 
-/* Read by screen readers, but not shown on screen. */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
+  * {
+    box-sizing: border-box;
+  }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-}
+  html {
+    scroll-behavior: smooth;
+  }
 
-a {
-  color: inherit;
-}
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
 
-/* Fallback focus ring for keyboard users. Components may replace it with their own visible style. */
-:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
+  /* Keeps anchored sections from sliding under the sticky landing navbar. */
+  section[id] {
+    scroll-margin-top: 88px;
+  }
 
-/* Areas that only take focus from code (like <main> after "Skip to content") need no ring. */
-[tabindex="-1"]:focus {
-  outline: none;
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  /* Fallback focus ring for keyboard users. Components may replace it with their own visible style. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Areas that only take focus from code (like <main> after "Skip to content") need no ring. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
 }
