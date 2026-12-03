@@ -23,6 +23,9 @@ server {
 	ssl_certificate     /etc/nginx/certs/cert.pem;
 	ssl_certificate_key /etc/nginx/certs/key.pem;
 
+	# Someone typed http:// with the HTTPS port: send them to https:// instead of a 400 page.
+	error_page 497 =301 https://$http_host$request_uri;
+
 	# Profile picture uploads.
 	client_max_body_size 10m;
 
