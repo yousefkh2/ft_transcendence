@@ -18,6 +18,7 @@ type Profile struct {
 	LearningLanguage	string	`json:"learningLanguage"`
 	AvatarURL	*string	`json:"avatarUrl,omitempty"`
 	Level		game.LevelInfo	`json:"level"`
+	TwoFactorEnabled	bool	`json:"twoFactorEnabled"`
 }
 
 // avatarUpdatedAt is a subquery for the picture version of the user in users.id (NULL without a picture).
@@ -42,9 +43,9 @@ func GetProfile(ctx context.Context, pool *pgxpool.Pool, userID string) (Profile
 	p := Profile{ID: userID}
 	var avatarAt *time.Time
 	err := pool.QueryRow(ctx,
-		`SELECT username, email, xp, created_at, learning_lang, `+avatarUpdatedAt+` FROM users WHERE id = $1`,
+		`SELECT username, email, xp, created_at, learning_lang, totp_secret IS NOT NULL, `+avatarUpdatedAt+` FROM users WHERE id = $1`,
 		userID,
-	).Scan(&p.Username, &p.Email, &p.XP, &p.CreatedAt, &p.LearningLanguage, &avatarAt)
+	).Scan(&p.Username, &p.Email, &p.XP, &p.CreatedAt, &p.LearningLanguage, &p.TwoFactorEnabled, &avatarAt)
 	p.AvatarURL = avatarURL(userID, avatarAt)
 	p.Level = game.LevelFor(p.XP)
 	return p, err
