@@ -44,6 +44,8 @@ func _show_pending_lobby_message() -> void:
 func _on_login_success() -> void:
 	user_name.text = GameState.player_name
 	user_rank.text = GameState.level_text()
+	# The name is known now: the letter placeholder (player without a picture) shows it.
+	GameState.apply_avatar(user_pfp)
 
 func _on_avatar_changed() -> void:
 	GameState.apply_avatar(user_pfp)

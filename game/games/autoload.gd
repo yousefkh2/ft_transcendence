@@ -12,6 +12,14 @@ const DEV_API_URL := "http://localhost:8080"
 const ROUNDED_CORNERS_SHADER := preload("res://game_files/shaders/rounded_corners.gdshader")
 ## Corner radius of the profile picture, as a share of its side (0.5 would be a circle).
 const AVATAR_CORNER_RADIUS := 0.2
+## A player without a picture gets the same placeholder as on the website (frontend BaseAvatar):
+## the first letter of the name in white on a purple gradient from the top-left to the bottom-right.
+const AVATAR_GRADIENT_FROM := Color("#4648d4")
+const AVATAR_GRADIENT_TO := Color("#6063ee")
+## Height of the letter as a share of the picture's side (the website uses 28px in a 72px avatar).
+const AVATAR_INITIAL_SIZE := 0.45
+const AVATAR_INITIAL_NODE := "AvatarInitial"
+const GAME_FONT: FontFile = preload("res://game_files/fonts/GrapeSoda.ttf")
 
 var auth_token: String = ""
 var lobby_code: String = ""
@@ -81,13 +89,18 @@ func set_avatar_url(url: String) -> void:
 		return
 	# The picture endpoint is public, so no token is needed.
 	if _avatar_request.request(api_url() + url) != OK:
-		log_error("Profile picture request failed to send.")
-		_avatar_url = ""
+		_avatar_failed("Profile picture request failed to send.")
+
+## Like the website when a picture fails to load: log it and show the letter placeholder.
+func _avatar_failed(message: String) -> void:
+	log_error(message)
+	_avatar_url = ""
+	avatar_texture = null
+	avatar_changed.emit()
 
 func _on_avatar_completed(result: int, response_code: int, _headers, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200 or body.size() < 4:
-		log_error("Could not download the profile picture (%d)." % response_code)
-		_avatar_url = ""
+		_avatar_failed("Could not download the profile picture (%d)." % response_code)
 		return
 
 	# The backend stores pictures as PNG or JPEG; tell them apart by their first bytes.
@@ -98,8 +111,7 @@ func _on_avatar_completed(result: int, response_code: int, _headers, body: Packe
 	elif body[0] == 0xFF and body[1] == 0xD8:
 		error = image.load_jpg_from_buffer(body)
 	if error != OK:
-		log_error("Could not read the profile picture.")
-		_avatar_url = ""
+		_avatar_failed("Could not read the profile picture.")
 		return
 
 	# Crop to the centred square so the rounded corners sit on the picture's real corners.
@@ -111,18 +123,64 @@ func _on_avatar_completed(result: int, response_code: int, _headers, body: Packe
 	avatar_changed.emit()
 
 ## Puts the player's picture into a profile box as a rounded square, centred in the box.
-## Keeps the placeholder when the player has no picture.
+## Without a picture it shows the website's placeholder: the first letter of the name on a gradient.
+## Call it again when the name changes, so the letter follows.
 func apply_avatar(rect: TextureRect) -> void:
-	if avatar_texture == null:
-		return
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	# Centred (not covered) so the whole square is drawn and the shader's UVs span the picture.
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.texture = avatar_texture
+	rect.texture = avatar_texture if avatar_texture != null else _avatar_placeholder_texture()
 	var rounded := ShaderMaterial.new()
 	rounded.shader = ROUNDED_CORNERS_SHADER
 	rounded.set_shader_parameter("radius", AVATAR_CORNER_RADIUS)
 	rect.material = rounded
+	_update_avatar_initial(rect)
+
+var _avatar_placeholder: GradientTexture2D
+
+# The square gradient behind the letter. Made once and shared by every profile box.
+func _avatar_placeholder_texture() -> GradientTexture2D:
+	if _avatar_placeholder == null:
+		var gradient := Gradient.new()
+		gradient.set_color(0, AVATAR_GRADIENT_FROM)
+		gradient.set_color(1, AVATAR_GRADIENT_TO)
+		_avatar_placeholder = GradientTexture2D.new()
+		_avatar_placeholder.gradient = gradient
+		_avatar_placeholder.fill = GradientTexture2D.FILL_LINEAR
+		_avatar_placeholder.fill_from = Vector2(0, 0)
+		_avatar_placeholder.fill_to = Vector2(1, 1)
+		_avatar_placeholder.width = 128
+		_avatar_placeholder.height = 128
+	return _avatar_placeholder
+
+# Adds, updates or removes the letter drawn over the placeholder.
+func _update_avatar_initial(rect: TextureRect) -> void:
+	var label := rect.get_node_or_null(AVATAR_INITIAL_NODE) as Label
+	if avatar_texture != null:
+		if label != null:
+			rect.remove_child(label)
+			label.queue_free()
+		return
+	if label == null:
+		label = Label.new()
+		label.name = AVATAR_INITIAL_NODE
+		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_font_override("font", GAME_FONT)
+		label.add_theme_color_override("font_color", Color.WHITE)
+		rect.add_child(label)
+		# The letter grows with the box; the label fills the box, so it resizes with it.
+		label.resized.connect(func() -> void: _fit_avatar_initial(label))
+	label.text = player_name.substr(0, 1).to_upper() if player_name != "" else "?"
+	_fit_avatar_initial(label)
+
+func _fit_avatar_initial(label: Label) -> void:
+	# The picture is the largest square in the box, so the letter is sized from the shorter side.
+	var side := minf(label.size.x, label.size.y)
+	if side > 0:
+		label.add_theme_font_size_override("font_size", maxi(1, int(side * AVATAR_INITIAL_SIZE)))
 
 # --- Voice chat ----------------------------------------------------------------
 # The voice chat runs on the website around the game (frontend/src/composables/useVoiceChat.ts):
