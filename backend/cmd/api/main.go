@@ -91,6 +91,7 @@ func main() {
 	realtimeLobbies := e.Group("/api/v2/lobbies", middleware.EchoWithAuth)
 	realtimeLobbies.POST("", realtimeLobbyHandler.HandleCreateLobby)
 	realtimeLobbies.POST("/:code/join", realtimeLobbyHandler.HandleJoinLobby)
+	realtimeLobbies.GET("/rejoin", realtimeLobbyHandler.HandleRejoin)
 
 	port := handler.Getenv("PORT", "8080")
 	addr := ":" + port
