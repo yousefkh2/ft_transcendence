@@ -59,6 +59,17 @@
 							placeholder="••••••••"
 							:error="loginErrors.password"
 						/>
+						<BaseInput
+							v-if="needCode"
+							v-model="loginForm.code"
+							:label="t('auth.twoFactorCode')"
+							type="text"
+							inputmode="numeric"
+							autocomplete="one-time-code"
+							maxlength="6"
+							required
+							placeholder="123456"
+						/>
 						<a href="#" class="forgot-link" @click.prevent="showForgotNotice = true">{{ t('auth.forgotPassword') }}</a>
 						<BaseAlert v-if="showForgotNotice" variant="info" class="forgot-notice">
 							{{ t('auth.forgotNotice') }}
@@ -125,6 +136,7 @@
 import { computed, nextTick, reactive, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { login, register } from '../../api/auth';
+import { ApiError } from '../../api/client';
 import {
 	passwordHint,
 	validateEmail,
@@ -153,7 +165,9 @@ const modalEl = ref<HTMLElement | null>(null);
 const titleId = useId();
 const languageOptions = computed(learningLanguageOptions);
 
-const loginForm = reactive({ email: '', password: '' });
+const loginForm = reactive({ email: '', password: '', code: '' });
+// Set once the backend says this account has two-factor login on.
+const needCode = ref(false);
 const loginErrors = reactive({ email: '', password: '' });
 const loginSubmitted = ref(false);
 const loginError = ref('');
@@ -211,6 +225,8 @@ function close() {
 watch(open, (isOpen) => {
 	if (isOpen) return;
 	loginError.value = '';
+	needCode.value = false;
+	loginForm.code = '';
 	registerError.value = '';
 	showForgotNotice.value = false;
 	resetValidation();
@@ -225,10 +241,14 @@ async function handleLogin() {
 	}
 	loginLoading.value = true;
 	try {
-		await login(loginForm.email.trim(), loginForm.password);
+		await login(loginForm.email.trim(), loginForm.password, loginForm.code.trim() || undefined);
 		close();
 		router.push('/dashboard');
 	} catch (err) {
+		if (err instanceof ApiError && err.serverMessage === 'two-factor code required') {
+			needCode.value = true;
+			return;
+		}
 		loginError.value = err instanceof Error ? err.message : t('common.somethingWentWrong');
 	} finally {
 		loginLoading.value = false;
