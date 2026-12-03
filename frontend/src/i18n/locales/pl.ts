@@ -97,6 +97,7 @@ const pl: Messages = {
 		},
 	},
 	auth: {
+		twoFactorCode: 'Kod z aplikacji uwierzytelniającej',
 		loginTitle: 'Witaj ponownie',
 		loginSubtitle: 'Zaloguj się i kontynuuj naukę.',
 		registerTitle: 'Utwórz konto',
@@ -135,6 +136,8 @@ const pl: Messages = {
 		passwordsDontMatch: 'Hasła nie są takie same.',
 	},
 	apiErrors: {
+		twoFactorInvalid: 'Nieprawidłowy kod. Spróbuj ponownie.',
+		tooManyAttempts: 'Zbyt wiele błędnych kodów. Odczekaj 15 minut i spróbuj ponownie.',
 		chatFriendsOnly: 'Możesz czatować tylko ze znajomymi.',
 		chatTooLong: 'Wiadomość może mieć najwyżej 1000 znaków.',
 		invalidCredentials: 'Nieprawidłowy e-mail lub hasło.',
@@ -364,6 +367,19 @@ const pl: Messages = {
 		repeatPassword: 'Powtórz nowe hasło',
 		passwordChanged: 'Twoje hasło zostało zmienione.',
 		passwordError: 'Nie udało się teraz zmienić hasła.',
+	},
+	twoFactor: {
+		title: 'Logowanie dwuetapowe',
+		textOff: 'Chroń swoje konto kodem z aplikacji uwierzytelniającej (np. Google Authenticator lub Aegis) oprócz hasła.',
+		textOn: 'Włączone. Przy logowaniu potrzebujesz kodu z aplikacji uwierzytelniającej.',
+		start: 'Skonfiguruj',
+		secretHelp: 'Zeskanuj ten kod QR w aplikacji uwierzytelniającej albo wpisz ręcznie klucz poniżej, a potem wpisz wyświetlony kod:',
+		qrAlt: 'Kod QR dla aplikacji uwierzytelniającej',
+		codeLabel: 'Kod 6-cyfrowy',
+		enable: 'Włącz',
+		disable: 'Wyłącz',
+		saving: 'Zapisywanie...',
+		error: 'Nie udało się tego teraz zrobić.',
 	},
 	deleteAccount: {
 		title: 'Usuń konto',

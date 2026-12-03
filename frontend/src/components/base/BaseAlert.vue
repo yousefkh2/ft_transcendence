@@ -1,10 +1,20 @@
 <template>
-	<div class="alert" :class="[variant, size]" :role="variant === 'error' ? 'alert' : 'status'">
-		<p class="message">
-			<BaseIcon :name="ICONS[variant]" :size="size === 'md' ? 18 : 16" class="message-icon" />
+	<div
+		class="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1.5 font-semibold leading-[1.4]"
+		:class="[SIZES[size], VARIANTS[variant]]"
+		:role="variant === 'error' ? 'alert' : 'status'"
+	>
+		<p class="flex items-start gap-2 m-0">
+			<!-- mt-px lines the icon up with the first line of text. -->
+			<BaseIcon :name="ICONS[variant]" :size="size === 'md' ? 18 : 16" class="mt-px" />
 			<span><slot /></span>
 		</p>
-		<button v-if="onRetry" type="button" class="retry" @click="onRetry">{{ t('common.tryAgain') }}</button>
+		<button
+			v-if="onRetry"
+			type="button"
+			class="px-3 py-1 border border-current rounded-pill bg-transparent text-inherit font-[inherit] leading-[inherit] text-[12.5px] font-bold cursor-pointer hover:bg-error-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+			@click="onRetry"
+		>{{ t('common.tryAgain') }}</button>
 	</div>
 </template>
 
@@ -13,6 +23,17 @@ import BaseIcon from './BaseIcon.vue';
 import { t } from '../../i18n';
 
 const ICONS = { error: 'alert-circle', success: 'check-circle', info: 'info' } as const;
+
+const SIZES = {
+	sm: 'px-3.5 py-2.5 rounded-sm text-sm',
+	md: 'px-5 py-4 rounded-md text-md',
+};
+
+const VARIANTS = {
+	error: 'bg-error-container text-error',
+	success: 'bg-success-container text-on-success-container',
+	info: 'bg-fill-muted text-on-surface-variant',
+};
 
 withDefaults(
 	defineProps<{
@@ -24,75 +45,3 @@ withDefaults(
 	{ variant: 'error', size: 'sm', onRetry: undefined },
 );
 </script>
-
-<style scoped>
-	.alert {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 6px 14px;
-		font-weight: 600;
-		line-height: 1.4;
-	}
-
-	.message {
-		display: flex;
-		align-items: flex-start;
-		gap: 8px;
-		margin: 0;
-	}
-
-	/* Lines the icon up with the first line of text. */
-	.message-icon {
-		margin-top: 1px;
-	}
-
-	.sm {
-		padding: 10px 14px;
-		border-radius: 10px;
-		font-size: var(--text-sm);
-	}
-
-	.md {
-		padding: 16px 20px;
-		border-radius: 12px;
-		font-size: var(--text-md);
-	}
-
-	.error {
-		background: var(--color-error-container);
-		color: var(--color-error);
-	}
-
-	.success {
-		background: var(--color-success-container);
-		color: var(--color-on-success-container);
-	}
-
-	.info {
-		background: var(--color-fill-muted);
-		color: var(--color-on-surface-variant);
-	}
-
-	.retry {
-		padding: 4px 12px;
-		border: 1px solid currentColor;
-		border-radius: var(--radius-pill);
-		background: none;
-		color: inherit;
-		font: inherit;
-		font-size: 12.5px;
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.retry:hover {
-		background: var(--color-error-container);
-	}
-
-	.retry:focus-visible {
-		outline: 2px solid currentColor;
-		outline-offset: 2px;
-	}
-</style>

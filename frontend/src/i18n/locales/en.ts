@@ -96,6 +96,7 @@ const en = {
 		},
 	},
 	auth: {
+		twoFactorCode: 'Code from your authenticator app',
 		loginTitle: 'Welcome back',
 		loginSubtitle: 'Log in to keep your streak going.',
 		registerTitle: 'Create your account',
@@ -136,6 +137,8 @@ const en = {
 	},
 	// Messages the backend can send. Matched by their English text in i18n/apiErrors.ts.
 	apiErrors: {
+		twoFactorInvalid: 'Wrong code. Try again.',
+		tooManyAttempts: 'Too many wrong codes. Wait 15 minutes and try again.',
 		chatFriendsOnly: 'You can only chat with your friends.',
 		chatTooLong: 'A message can be at most 1000 characters.',
 		invalidCredentials: 'Wrong email or password.',
@@ -360,6 +363,19 @@ const en = {
 		repeatPassword: 'Repeat new password',
 		passwordChanged: 'Your password was changed.',
 		passwordError: 'Your password could not be changed right now.',
+	},
+	twoFactor: {
+		title: 'Two-factor login',
+		textOff: 'Protect your account with a code from an authenticator app (like Google Authenticator or Aegis), on top of your password.',
+		textOn: 'On. Logging in needs a code from your authenticator app.',
+		start: 'Set up',
+		secretHelp: 'Scan this QR code with your authenticator app, or add the key below by hand, then enter the code it shows:',
+		qrAlt: 'QR code for your authenticator app',
+		codeLabel: '6-digit code',
+		enable: 'Turn on',
+		disable: 'Turn off',
+		saving: 'Saving...',
+		error: 'That did not work right now.',
 	},
 	deleteAccount: {
 		title: 'Delete account',

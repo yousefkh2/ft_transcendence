@@ -1,66 +1,66 @@
 <template>
-	<div class="overview">
-		<section class="hero">
-			<div class="hero-glow"></div>
-			<div class="hero-copy">
+	<div class="grid gap-[22px]">
+		<section class="relative overflow-hidden bg-[linear-gradient(135deg,var(--color-surface-inverse)_0%,#26295c_100%)] rounded-[24px] p-10 max-[720px]:px-[22px] max-[720px]:py-7">
+			<div class="absolute -top-[45%] right-[8%] w-[40%] aspect-square rounded-pill bg-[radial-gradient(circle,rgba(96,99,238,0.45)_0%,transparent_70%)] pointer-events-none"></div>
+			<div class="relative max-w-[460px]">
 				<BaseEyebrow variant="chip">{{ t('overview.nextUp') }}</BaseEyebrow>
-				<h1>{{ t('overview.heroTitle') }}</h1>
-				<p>{{ t('overview.heroText') }}</p>
+				<h1 class="text-on-primary text-[32px] leading-[0.95] font-extrabold mt-0 mx-0 mb-2.5 tracking-[-0.02em] max-[720px]:text-[26px]">{{ t('overview.heroTitle') }}</h1>
+				<p class="text-[#c7c9e0] text-[15px] leading-[1.6] mt-0 mx-0 mb-6">{{ t('overview.heroText') }}</p>
 				<BaseButton to="/play" variant="gradient" size="lg"><BaseIcon name="play" />{{ t('overview.playNow') }}</BaseButton>
 			</div>
 		</section>
 
-		<section class="stat-grid" :aria-label="t('overview.stats')">
+		<section class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4" :aria-label="t('overview.stats')">
 			<LevelProgress :level="profile?.level" />
 			<BaseCard size="sm">
-				<span class="stat-label">{{ t('overview.roundsPlayed') }}</span>
+				<span class="font-mono text-[11.5px] font-bold tracking-[0.08em] uppercase text-outline">{{ t('overview.roundsPlayed') }}</span>
 				<template v-if="matchesStatus === 'ready'">
-					<div class="stat-value">{{ matches.length }}</div>
-					<p class="stat-sub">{{ t('overview.thisWeek', { n: roundsThisWeek }) }}</p>
+					<div class="text-2xl font-extrabold mt-2 mx-0 mb-0.5 tracking-[-0.02em]">{{ matches.length }}</div>
+					<p class="m-0 text-[12.5px] text-outline">{{ t('overview.thisWeek', { n: roundsThisWeek }) }}</p>
 				</template>
 				<template v-else-if="matchesStatus === 'error'">
-					<div class="stat-value">-</div>
-					<p class="stat-sub">{{ t('overview.notAvailable') }}</p>
+					<div class="text-2xl font-extrabold mt-2 mx-0 mb-0.5 tracking-[-0.02em]">-</div>
+					<p class="m-0 text-[12.5px] text-outline">{{ t('overview.notAvailable') }}</p>
 				</template>
 				<template v-else>
-					<BaseSkeleton class="value-skeleton" shape="block" width="70px" height="30px" />
+					<BaseSkeleton class="mt-2.5 mx-0 mb-2" shape="block" width="70px" height="30px" />
 					<BaseSkeleton width="90px" height="0.75em" />
 				</template>
 			</BaseCard>
 		</section>
 
-		<section class="panels">
+		<section class="grid grid-cols-[minmax(300px,1.6fr)_minmax(260px,1fr)] gap-[22px] max-[720px]:grid-cols-1">
 			<BaseCard>
-				<div class="panel-header">
-					<h2>{{ t('overview.recentRounds') }}</h2>
+				<div class="flex justify-between items-center mb-[18px]">
+					<h2 class="text-lg font-extrabold m-0">{{ t('overview.recentRounds') }}</h2>
 				</div>
 				<ListSkeleton v-if="matchesStatus === 'loading'" :label="t('overview.loadingRounds')" />
 				<BaseAlert v-else-if="matchesStatus === 'error'" @retry="loadMatches">
 					{{ t('overview.roundsError') }}
 				</BaseAlert>
 				<RoundList v-else-if="recentRounds.length" :matches="recentRounds" />
-				<p v-else class="empty-hint">{{ t('overview.noRounds') }}</p>
+				<p v-else class="m-0 text-sm text-outline">{{ t('overview.noRounds') }}</p>
 			</BaseCard>
 
 			<BaseCard>
-				<div class="panel-header">
-					<h2>{{ t('overview.friends') }}</h2>
-					<RouterLink :to="{ name: 'friends' }" class="link-btn">{{ t('overview.seeAll') }}</RouterLink>
+				<div class="flex justify-between items-center mb-[18px]">
+					<h2 class="text-lg font-extrabold m-0">{{ t('overview.friends') }}</h2>
+					<RouterLink :to="{ name: 'friends' }" class="no-underline px-1.5 py-px bg-transparent border-none text-primary font-bold text-sm cursor-pointer font-[inherit]">{{ t('overview.seeAll') }}</RouterLink>
 				</div>
 				<ListSkeleton v-if="friendsStatus === 'loading'" :label="t('overview.loadingFriends')" avatar />
 				<BaseAlert v-else-if="friendsStatus === 'error'" @retry="loadFriends">
 					{{ t('overview.friendsError') }}
 				</BaseAlert>
-				<div v-else-if="friends.length" class="friend-list">
-					<div v-for="friend in friendsPreview" :key="friend.friendId" class="friend-row">
+				<div v-else-if="friends.length" class="grid gap-2.5">
+					<div v-for="friend in friendsPreview" :key="friend.friendId" class="flex items-center gap-3.5 px-[15px] py-[13px] rounded-[13px] bg-surface border border-border-subtle">
 						<BaseAvatar :name="friend.friendUsername" :src="apiAssetUrl(friend.avatarUrl)" :status="friend.online ? 'online' : 'offline'" />
-						<div class="friend-info">
-							<RouterLink :to="{ name: 'user-profile', params: { username: friend.friendUsername } }" class="friend-name">{{ friend.friendUsername }}</RouterLink>
-							<div class="friend-meta" :class="{ online: friend.online }">{{ formatLastSeen(friend.online, friend.lastSeenAt) }}</div>
+						<div class="flex-1 min-w-0">
+							<RouterLink :to="{ name: 'user-profile', params: { username: friend.friendUsername } }" class="block text-inherit no-underline overflow-hidden text-ellipsis whitespace-nowrap text-[13.5px] font-bold hover:underline">{{ friend.friendUsername }}</RouterLink>
+							<div class="text-[11.5px]" :class="friend.online ? 'text-on-success-container font-bold' : 'text-outline'">{{ formatLastSeen(friend.online, friend.lastSeenAt) }}</div>
 						</div>
 					</div>
 				</div>
-				<p v-else class="empty-hint">{{ t('overview.noFriends') }}</p>
+				<p v-else class="m-0 text-sm text-outline">{{ t('overview.noFriends') }}</p>
 			</BaseCard>
 		</section>
 	</div>
@@ -104,178 +104,3 @@ const friendsPreview = computed(() => sortByPresence(friends.value).slice(0, 3))
 onMounted(loadMatches);
 usePolling(loadFriends, PRESENCE_INTERVAL_MS);
 </script>
-
-<style scoped>
-	.overview {
-		display: grid;
-		gap: 22px;
-	}
-
-	.hero {
-		position: relative;
-		overflow: hidden;
-		background: linear-gradient(135deg, var(--color-surface-inverse) 0%, #26295c 100%);
-		border-radius: 24px;
-		padding: 40px;
-	}
-
-	.hero-glow {
-		position: absolute;
-		top: -45%;
-		right: 8%;
-		width: 40%;
-		aspect-ratio: 1;
-		border-radius: 9999px;
-		background: radial-gradient(circle, rgba(96, 99, 238, 0.45) 0%, transparent 70%);
-		pointer-events: none;
-	}
-
-	.hero-copy {
-		position: relative;
-		max-width: 460px;
-	}
-
-	.hero-copy h1 {
-		color: var(--color-on-primary);
-		font-size: 32px;
-		line-height: 0.95;
-		font-weight: 800;
-		margin: 0 0 10px;
-		letter-spacing: -0.02em;
-	}
-
-	.hero-copy p {
-		color: #c7c9e0;
-		font-size: 15px;
-		line-height: 1.6;
-		margin: 0 0 24px;
-	}
-
-	.stat-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-		gap: 16px;
-	}
-
-	.stat-label {
-		font-family: var(--font-mono);
-		font-size: 11.5px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-outline);
-	}
-
-	.stat-value {
-		font-size: var(--text-2xl);
-		font-weight: 800;
-		margin: 8px 0 2px;
-		letter-spacing: -0.02em;
-	}
-
-	.value-skeleton {
-		margin: 10px 0 8px;
-	}
-
-	.stat-sub {
-		margin: 0;
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-
-	.panels {
-		display: grid;
-		grid-template-columns: minmax(300px, 1.6fr) minmax(260px, 1fr);
-		gap: 22px;
-	}
-
-	.panel-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 18px;
-	}
-
-	.panel-header h2 {
-		font-size: var(--text-lg);
-		font-weight: 800;
-		margin: 0;
-	}
-
-	.link-btn {
-		text-decoration: none;
-		padding: 1px 6px;
-		background: none;
-		border: none;
-		color: var(--color-primary);
-		font-weight: 700;
-		font-size: var(--text-sm);
-		cursor: pointer;
-		font-family: inherit;
-	}
-
-	.friend-list {
-		display: grid;
-		gap: 10px;
-	}
-
-	.friend-row {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 13px 15px;
-		border-radius: 13px;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border-subtle);
-	}
-
-	.friend-info {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.friend-name {
-		display: block;
-		color: inherit;
-		text-decoration: none;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: 13.5px;
-		font-weight: 700;
-	}
-
-	.friend-name:hover {
-		text-decoration: underline;
-	}
-
-	.friend-meta {
-		font-size: 11.5px;
-		color: var(--color-outline);
-	}
-
-	.friend-meta.online {
-		color: var(--color-on-success-container);
-		font-weight: 700;
-	}
-
-	.empty-hint {
-		margin: 0;
-		font-size: var(--text-sm);
-		color: var(--color-outline);
-	}
-
-	@media (max-width: 720px) {
-		.hero {
-			padding: 28px 22px;
-		}
-
-		.hero-copy h1 {
-			font-size: 26px;
-		}
-
-		.panels {
-			grid-template-columns: 1fr;
-		}
-	}
-</style>

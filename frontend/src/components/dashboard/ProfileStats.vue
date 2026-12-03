@@ -1,14 +1,14 @@
 <template>
-	<section class="stat-grid" :aria-label="t('overview.stats')" :aria-busy="loading || xp === null">
+	<section class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4" :aria-label="t('overview.stats')" :aria-busy="loading || xp === null">
 		<BaseCard v-for="stat in stats" :key="stat.label" size="sm">
-			<span class="stat-label">{{ stat.label }}</span>
+			<span class="font-mono text-[11.5px] font-bold tracking-[0.08em] uppercase text-outline">{{ stat.label }}</span>
 			<template v-if="stat.value === null">
-				<BaseSkeleton class="value-skeleton" width="70px" height="30px" shape="block" />
+				<BaseSkeleton class="mt-2.5 mx-0 mb-2" width="70px" height="30px" shape="block" />
 				<BaseSkeleton width="90px" height="0.75em" />
 			</template>
 			<template v-else>
-				<div class="stat-value">{{ stat.value }}</div>
-				<p class="stat-sub">{{ stat.sub }}</p>
+				<div class="text-2xl font-extrabold mt-2 mx-0 mb-0.5 tracking-[-0.02em]">{{ stat.value }}</div>
+				<p class="m-0 text-[12.5px] text-outline">{{ stat.sub }}</p>
 			</template>
 		</BaseCard>
 	</section>
@@ -46,37 +46,3 @@ const stats = computed(() => {
 	];
 });
 </script>
-
-<style scoped>
-	.stat-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-		gap: 16px;
-	}
-
-	.stat-label {
-		font-family: var(--font-mono);
-		font-size: 11.5px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-outline);
-	}
-
-	.stat-value {
-		font-size: var(--text-2xl);
-		font-weight: 800;
-		margin: 8px 0 2px;
-		letter-spacing: -0.02em;
-	}
-
-	.value-skeleton {
-		margin: 10px 0 8px;
-	}
-
-	.stat-sub {
-		margin: 0;
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-</style>

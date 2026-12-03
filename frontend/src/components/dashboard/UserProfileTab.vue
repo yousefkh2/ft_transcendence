@@ -1,18 +1,18 @@
 <template>
-	<div class="profile">
+	<div class="grid gap-[22px]">
 		<template v-if="notFound">
 			<BaseAlert size="md">{{ t('profile.notFound', { name: username }) }}</BaseAlert>
-			<BaseButton :to="{ name: 'friends' }" variant="outline" size="sm" pill class="back">{{ t('profile.backToFriends') }}</BaseButton>
+			<BaseButton :to="{ name: 'friends' }" variant="outline" size="sm" pill class="justify-self-start">{{ t('profile.backToFriends') }}</BaseButton>
 		</template>
 
 		<template v-else>
 			<ProfileHead :name="user?.username ?? username" :src="apiAssetUrl(user?.avatarUrl)" :status="user ? (user.online ? 'online' : 'offline') : undefined">
-				<p v-if="user" class="presence" :class="{ online: user.online }">{{ formatLastSeen(user.online, user.lastSeenAt) }}</p>
-				<p v-if="user" class="member-since">
+				<p v-if="user" class="mt-0 mx-0 mb-0.5 text-sm font-bold" :class="user.online ? 'text-on-success-container' : 'text-outline'">{{ formatLastSeen(user.online, user.lastSeenAt) }}</p>
+				<p v-if="user" class="m-0 text-sm text-outline">
 					{{ t('profile.learning', { language: languageName(user.learningLanguage), date: formatDate(user.createdAt) }) }}
 				</p>
-				<div v-else-if="!loadError" class="head-skeleton" role="status">
-					<span class="visually-hidden">{{ t('profile.loading') }}</span>
+				<div v-else-if="!loadError" class="grid gap-2 max-w-full" role="status">
+					<span class="sr-only">{{ t('profile.loading') }}</span>
 					<BaseSkeleton width="110px" height="0.8em" />
 					<BaseSkeleton width="240px" height="0.8em" />
 				</div>
@@ -148,37 +148,3 @@ watch(
 	{ immediate: true },
 );
 </script>
-
-<style scoped>
-	.profile {
-		display: grid;
-		gap: 22px;
-	}
-
-	.presence {
-		margin: 0 0 2px;
-		font-size: var(--text-sm);
-		font-weight: 700;
-		color: var(--color-outline);
-	}
-
-	.presence.online {
-		color: var(--color-on-success-container);
-	}
-
-	.member-since {
-		margin: 0;
-		font-size: var(--text-sm);
-		color: var(--color-outline);
-	}
-
-	.head-skeleton {
-		display: grid;
-		gap: 8px;
-		max-width: 100%;
-	}
-
-	.back {
-		justify-self: start;
-	}
-</style>

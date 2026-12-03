@@ -1,26 +1,29 @@
 <template>
 	<BaseModal v-model:open="open" :labelledby="titleId">
 		<!-- The glows reach past the dialog's edges; this layer clips them so they don't make the dialog scroll. -->
-		<div class="glows" aria-hidden="true">
-			<div class="glow glow-top"></div>
-			<div class="glow glow-bottom"></div>
+		<div class="absolute inset-0 overflow-hidden rounded-[inherit] pointer-events-none z-0" aria-hidden="true">
+			<div class="absolute w-[55%] aspect-square rounded-[50%] blur-[30px] pointer-events-none z-0 animate-[glow-pulse_6s_ease-in-out_infinite] motion-reduce:[animation-play-state:paused] -top-[15%] -right-[15%] bg-[radial-gradient(circle,rgba(96,99,238,0.18)_0%,transparent_70%)]"></div>
+			<div class="absolute w-[55%] aspect-square rounded-[50%] blur-[30px] pointer-events-none z-0 animate-[glow-pulse_6s_ease-in-out_infinite] motion-reduce:[animation-play-state:paused] -bottom-[15%] -left-[15%] bg-[radial-gradient(circle,rgba(254,166,25,0.14)_0%,transparent_70%)] [animation-delay:3s]"></div>
 		</div>
 
-		<div ref="modalEl" class="modal-content">
-			<div class="header">
-				<BrandBolt class="bolt-mark" />
-				<h2 :id="titleId" class="title">{{ tab === 'login' ? t('auth.loginTitle') : t('auth.registerTitle') }}</h2>
-				<p class="subtitle">
+		<div ref="modalEl" class="relative z-[1]">
+			<div class="text-center mb-7 [@media(max-height:800px)]:mb-[18px]">
+				<BrandBolt class="mt-0 mx-auto mb-4 drop-shadow-[0_8px_14px_rgba(70,72,212,0.35)] [@media(max-height:800px)]:hidden" />
+				<h2 :id="titleId" class="text-xl font-extrabold text-on-surface mt-0 mx-0 mb-1.5">{{ tab === 'login' ? t('auth.loginTitle') : t('auth.registerTitle') }}</h2>
+				<p class="text-md text-on-surface-variant m-0">
 					{{ tab === 'login' ? t('auth.loginSubtitle') : t('auth.registerSubtitle') }}
 				</p>
 			</div>
 
-			<div class="tab-switcher">
-				<div class="tab-indicator" :class="{ 'is-register': tab === 'register' }"></div>
+			<div class="relative flex p-1 mb-6 rounded-[13px] bg-fill-muted [@media(max-height:800px)]:mb-4">
+				<div
+					class="absolute top-1 left-1 w-[calc(50%-4px)] h-[calc(100%-8px)] rounded-sm bg-surface-raised shadow-sm transition-transform duration-[280ms] ease-[cubic-bezier(0.2,0.8,0.3,1)]"
+					:class="{ 'translate-x-full': tab === 'register' }"
+				></div>
 				<button
 					type="button"
-					class="tab-btn"
-					:class="{ active: tab === 'login' }"
+					class="relative z-[1] flex-1 py-2.5 px-0 border-none rounded-sm bg-transparent font-display font-bold text-md cursor-pointer transition-[color] duration-200 ease-[ease]"
+					:class="tab === 'login' ? 'text-on-surface' : 'text-on-surface-variant'"
 					:aria-pressed="tab === 'login'"
 					@click="switchTab('login')"
 				>
@@ -28,8 +31,8 @@
 				</button>
 				<button
 					type="button"
-					class="tab-btn"
-					:class="{ active: tab === 'register' }"
+					class="relative z-[1] flex-1 py-2.5 px-0 border-none rounded-sm bg-transparent font-display font-bold text-md cursor-pointer transition-[color] duration-200 ease-[ease]"
+					:class="tab === 'register' ? 'text-on-surface' : 'text-on-surface-variant'"
 					:aria-pressed="tab === 'register'"
 					@click="switchTab('register')"
 				>
@@ -37,9 +40,15 @@
 				</button>
 			</div>
 
-			<div class="form-area">
-				<Transition :name="direction === 'forward' ? 'slide-fwd' : 'slide-back'">
-					<form v-if="tab === 'login'" key="login" class="auth-form" novalidate @submit.prevent="handleLogin">
+			<div class="relative grid overflow-hidden">
+				<!-- The forms slide sideways, in the direction of the tab that was picked. -->
+				<Transition
+					enter-active-class="[transition:transform_0.32s_cubic-bezier(0.2,0.8,0.3,1),opacity_0.32s_ease]"
+					leave-active-class="[transition:transform_0.32s_cubic-bezier(0.2,0.8,0.3,1),opacity_0.32s_ease]"
+					:enter-from-class="direction === 'forward' ? 'opacity-0 [transform:translateX(28px)]' : 'opacity-0 [transform:translateX(-28px)]'"
+					:leave-to-class="direction === 'forward' ? 'opacity-0 [transform:translateX(-28px)]' : 'opacity-0 [transform:translateX(28px)]'"
+				>
+					<form v-if="tab === 'login'" key="login" class="[grid-area:1/1] flex flex-col gap-3.5 [@media(max-height:800px)]:gap-2" novalidate @submit.prevent="handleLogin">
 						<BaseAlert v-if="loginError">{{ loginError }}</BaseAlert>
 						<BaseInput
 							v-model="loginForm.email"
@@ -59,19 +68,30 @@
 							placeholder="••••••••"
 							:error="loginErrors.password"
 						/>
-						<a href="#" class="forgot-link" @click.prevent="showForgotNotice = true">{{ t('auth.forgotPassword') }}</a>
-						<BaseAlert v-if="showForgotNotice" variant="info" class="forgot-notice">
+						<BaseInput
+							v-if="needCode"
+							v-model="loginForm.code"
+							:label="t('auth.twoFactorCode')"
+							type="text"
+							inputmode="numeric"
+							autocomplete="one-time-code"
+							maxlength="6"
+							required
+							placeholder="123456"
+						/>
+						<a href="#" class="self-end -mt-1 text-sm font-semibold text-primary no-underline hover:underline" @click.prevent="showForgotNotice = true">{{ t('auth.forgotPassword') }}</a>
+						<BaseAlert v-if="showForgotNotice" variant="info" class="-mt-1.5">
 							{{ t('auth.forgotNotice') }}
 						</BaseAlert>
-						<BaseButton type="submit" variant="gradient" size="lg" block class="submit-btn" :disabled="loginLoading">
+						<BaseButton type="submit" variant="gradient" size="lg" block class="mt-1" :disabled="loginLoading">
 							{{ loginLoading ? t('auth.loggingIn') : t('auth.logIn') }}
 						</BaseButton>
-						<p class="switch-line">
+						<p class="mt-1 mx-0 mb-0 text-center text-[13.5px] text-on-surface-variant [&_a]:ml-1 [&_a]:text-primary [&_a]:font-bold [&_a]:no-underline [&_a:hover]:underline">
 							{{ t('auth.noAccount') }}
 							<a href="#" @click.prevent="switchTab('register')">{{ t('auth.signUp') }}</a>
 						</p>
 					</form>
-					<form v-else key="register" class="auth-form" novalidate @submit.prevent="handleRegister">
+					<form v-else key="register" class="[grid-area:1/1] flex flex-col gap-3.5 [@media(max-height:800px)]:gap-2" novalidate @submit.prevent="handleRegister">
 						<BaseAlert v-if="registerError">{{ registerError }}</BaseAlert>
 						<BaseInput
 							v-model="registerForm.username"
@@ -102,15 +122,15 @@
 							:error="registerErrors.password"
 						/>
 						<BaseSelect v-model="registerForm.language" :label="t('common.learningLanguage')" :options="languageOptions" />
-						<BaseButton type="submit" variant="gradient" size="lg" block class="submit-btn" :disabled="registerLoading">
+						<BaseButton type="submit" variant="gradient" size="lg" block class="mt-1" :disabled="registerLoading">
 							{{ registerLoading ? t('auth.creatingAccount') : t('auth.createAccount') }}
 						</BaseButton>
-						<p class="legal-note">
+						<p class="m-0 text-center text-xs leading-[1.5] text-outline [&_a]:text-on-surface-variant [&_a]:font-semibold">
 							{{ t('auth.legalBefore') }}
 							<RouterLink to="/terms">{{ t('auth.legalTerms') }}</RouterLink> {{ t('auth.legalAnd') }}
 							<RouterLink to="/privacy">{{ t('auth.legalPrivacy') }}</RouterLink>{{ t('auth.legalAfter') }}
 						</p>
-						<p class="switch-line">
+						<p class="mt-1 mx-0 mb-0 text-center text-[13.5px] text-on-surface-variant [&_a]:ml-1 [&_a]:text-primary [&_a]:font-bold [&_a]:no-underline [&_a:hover]:underline">
 							{{ t('auth.haveAccount') }}
 							<a href="#" @click.prevent="switchTab('login')">{{ t('auth.logIn') }}</a>
 						</p>
@@ -125,6 +145,7 @@
 import { computed, nextTick, reactive, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { login, register } from '../../api/auth';
+import { ApiError } from '../../api/client';
 import {
 	passwordHint,
 	validateEmail,
@@ -153,7 +174,9 @@ const modalEl = ref<HTMLElement | null>(null);
 const titleId = useId();
 const languageOptions = computed(learningLanguageOptions);
 
-const loginForm = reactive({ email: '', password: '' });
+const loginForm = reactive({ email: '', password: '', code: '' });
+// Set once the backend says this account has two-factor login on.
+const needCode = ref(false);
 const loginErrors = reactive({ email: '', password: '' });
 const loginSubmitted = ref(false);
 const loginError = ref('');
@@ -211,6 +234,8 @@ function close() {
 watch(open, (isOpen) => {
 	if (isOpen) return;
 	loginError.value = '';
+	needCode.value = false;
+	loginForm.code = '';
 	registerError.value = '';
 	showForgotNotice.value = false;
 	resetValidation();
@@ -225,10 +250,14 @@ async function handleLogin() {
 	}
 	loginLoading.value = true;
 	try {
-		await login(loginForm.email.trim(), loginForm.password);
+		await login(loginForm.email.trim(), loginForm.password, loginForm.code.trim() || undefined);
 		close();
 		router.push('/dashboard');
 	} catch (err) {
+		if (err instanceof ApiError && err.serverMessage === 'two-factor code required') {
+			needCode.value = true;
+			return;
+		}
 		loginError.value = err instanceof Error ? err.message : t('common.somethingWentWrong');
 	} finally {
 		loginLoading.value = false;
@@ -257,231 +286,3 @@ async function handleRegister() {
 	}
 }
 </script>
-
-<style scoped>
-	.glows {
-		position: absolute;
-		inset: 0;
-		overflow: hidden;
-		border-radius: inherit;
-		pointer-events: none;
-		z-index: 0;
-	}
-
-	.glow {
-		position: absolute;
-		width: 55%;
-		aspect-ratio: 1;
-		border-radius: 50%;
-		filter: blur(30px);
-		pointer-events: none;
-		z-index: 0;
-		animation: glow-pulse 6s ease-in-out infinite;
-	}
-
-	.glow-top {
-		top: -15%;
-		right: -15%;
-		background: radial-gradient(circle, rgba(96, 99, 238, 0.18) 0%, transparent 70%);
-	}
-
-	.glow-bottom {
-		bottom: -15%;
-		left: -15%;
-		background: radial-gradient(circle, rgba(254, 166, 25, 0.14) 0%, transparent 70%);
-		animation-delay: 3s;
-	}
-
-	.modal-content {
-		position: relative;
-		z-index: 1;
-	}
-
-	.header {
-		text-align: center;
-		margin-bottom: 28px;
-	}
-
-	.bolt-mark {
-		margin: 0 auto 16px;
-		filter: drop-shadow(0 8px 14px rgba(70, 72, 212, 0.35));
-	}
-
-	.title {
-		font-size: var(--text-xl);
-		font-weight: 800;
-		color: var(--color-on-surface);
-		margin: 0 0 6px;
-	}
-
-	.subtitle {
-		font-size: var(--text-md);
-		color: var(--color-on-surface-variant);
-		margin: 0;
-	}
-
-	.tab-switcher {
-		position: relative;
-		display: flex;
-		padding: 4px;
-		margin-bottom: 24px;
-		border-radius: 13px;
-		background: var(--color-fill-muted);
-	}
-
-	.tab-indicator {
-		position: absolute;
-		top: 4px;
-		left: 4px;
-		width: calc(50% - 4px);
-		height: calc(100% - 8px);
-		border-radius: 10px;
-		background: var(--color-surface-raised);
-		box-shadow: var(--shadow-sm);
-		transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
-	}
-
-	.tab-indicator.is-register {
-		transform: translateX(100%);
-	}
-
-	.tab-btn {
-		position: relative;
-		z-index: 1;
-		flex: 1;
-		padding: 10px 0;
-		border: none;
-		border-radius: 10px;
-		background: transparent;
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: var(--text-md);
-		color: var(--color-on-surface-variant);
-		cursor: pointer;
-		transition: color 0.2s ease;
-	}
-
-	.tab-btn.active {
-		color: var(--color-on-surface);
-	}
-
-	.form-area {
-		position: relative;
-		display: grid;
-		overflow: hidden;
-	}
-
-	.auth-form {
-		grid-area: 1 / 1;
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
-
-	.forgot-notice {
-		margin-top: -6px;
-	}
-
-	.forgot-link {
-		align-self: flex-end;
-		margin-top: -4px;
-		font-size: var(--text-sm);
-		font-weight: 600;
-		color: var(--color-primary);
-		text-decoration: none;
-	}
-
-	.forgot-link:hover {
-		text-decoration: underline;
-	}
-
-	.submit-btn {
-		margin-top: 4px;
-	}
-
-	.legal-note {
-		margin: 0;
-		text-align: center;
-		font-size: var(--text-xs);
-		line-height: 1.5;
-		color: var(--color-outline);
-	}
-
-	.legal-note a {
-		color: var(--color-on-surface-variant);
-		font-weight: 600;
-	}
-
-	.switch-line {
-		margin: 4px 0 0;
-		text-align: center;
-		font-size: 13.5px;
-		color: var(--color-on-surface-variant);
-	}
-
-	.switch-line a {
-		margin-left: 4px;
-		color: var(--color-primary);
-		font-weight: 700;
-		text-decoration: none;
-	}
-
-	.switch-line a:hover {
-		text-decoration: underline;
-	}
-
-	.slide-fwd-enter-active,
-	.slide-fwd-leave-active,
-	.slide-back-enter-active,
-	.slide-back-leave-active {
-		transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.32s ease;
-	}
-
-	.slide-fwd-enter-from,
-	.slide-back-leave-to {
-		transform: translateX(28px);
-		opacity: 0;
-	}
-
-	.slide-fwd-leave-to,
-	.slide-back-enter-from {
-		transform: translateX(-28px);
-		opacity: 0;
-	}
-
-	@keyframes glow-pulse {
-		0%, 100% {
-			transform: scale(1);
-			opacity: 0.5;
-		}
-		50% {
-			transform: scale(1.08);
-			opacity: 0.85;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.glow {
-			animation-play-state: paused;
-		}
-	}
-
-	/* Short windows (e.g. 1280 x 720 laptops): a tighter layout, so the sign-up form fits without scrolling. */
-	@media (max-height: 800px) {
-		.bolt-mark {
-			display: none;
-		}
-
-		.header {
-			margin-bottom: 18px;
-		}
-
-		.tab-switcher {
-			margin-bottom: 16px;
-		}
-
-		.auth-form {
-			gap: 8px;
-		}
-	}
-</style>

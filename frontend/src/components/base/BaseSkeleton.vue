@@ -1,5 +1,10 @@
 <template>
-	<span class="skeleton" :class="shape" :style="{ width, height }" aria-hidden="true"></span>
+	<span
+		class="block flex-none bg-[rgba(118,117,134,0.14)] animate-skeleton motion-reduce:animate-none"
+		:class="SHAPES[shape]"
+		:style="{ width, height }"
+		aria-hidden="true"
+	></span>
 </template>
 
 <script setup lang="ts">
@@ -13,38 +18,10 @@ withDefaults(
 	}>(),
 	{ shape: 'text', width: '100%', height: undefined },
 );
+
+const SHAPES = {
+	text: 'h-[0.8em] rounded-[6px]',
+	circle: 'rounded-pill',
+	block: 'rounded-[13px]',
+};
 </script>
-
-<style scoped>
-	.skeleton {
-		display: block;
-		flex: none;
-		background: rgba(118, 117, 134, 0.14);
-		animation: pulse 1.4s ease-in-out infinite;
-	}
-
-	.text {
-		height: 0.8em;
-		border-radius: 6px;
-	}
-
-	.circle {
-		border-radius: var(--radius-pill);
-	}
-
-	.block {
-		border-radius: 13px;
-	}
-
-	@keyframes pulse {
-		50% {
-			opacity: 0.45;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.skeleton {
-			animation: none;
-		}
-	}
-</style>

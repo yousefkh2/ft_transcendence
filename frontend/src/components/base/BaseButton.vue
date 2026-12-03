@@ -1,8 +1,8 @@
 <template>
-	<RouterLink v-if="to" :to="to" class="btn" :class="classes">
+	<RouterLink v-if="to" :to="to" :class="classes">
 		<slot />
 	</RouterLink>
-	<button v-else :type="type" class="btn" :class="classes">
+	<button v-else :type="type" :class="classes">
 		<slot />
 	</button>
 </template>
@@ -23,109 +23,39 @@ const props = withDefaults(
 	{ variant: 'primary', size: 'md', pill: false, block: false, type: 'button' },
 );
 
-const classes = computed(() => [props.variant, props.size, { pill: props.pill, block: props.block }]);
+const BASE =
+	'inline-flex items-center justify-center gap-2 font-display font-bold no-underline whitespace-nowrap cursor-pointer ' +
+	'transition-[transform,translate,box-shadow,filter,background] duration-150 ease-[ease] ' +
+	'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ' +
+	'disabled:opacity-60 disabled:cursor-not-allowed';
+
+const SIZES = {
+	sm: 'h-[30px] px-3.5 text-xs',
+	md: 'h-11 px-5 text-md',
+	lg: 'h-12 px-6 text-[15px]',
+};
+
+// Lifts on hover; not-disabled also covers links, which have no :enabled state.
+const LIFT =
+	'not-disabled:hover:-translate-y-0.5 not-disabled:hover:shadow-[0_10px_24px_-6px_rgba(70,72,212,0.5)] not-disabled:active:translate-y-0';
+const QUIET_HOVER = 'not-disabled:hover:bg-[rgba(17,28,45,0.06)]';
+
+const VARIANTS = {
+	primary: `border-none bg-primary text-on-primary ${LIFT}`,
+	gradient:
+		'border-none bg-transparent bg-[linear-gradient(135deg,var(--color-primary),var(--color-primary-container))] text-on-primary ' +
+		`shadow-[0_10px_24px_-8px_rgba(70,72,212,0.55)] ${LIFT} not-disabled:hover:brightness-[1.08]`,
+	outline: `border-[1.5px] border-solid border-[rgba(118,117,134,0.35)] bg-transparent text-on-surface ${QUIET_HOVER}`,
+	ghost: `border-none bg-transparent text-on-surface ${QUIET_HOVER}`,
+	danger: 'border-none bg-error text-on-primary not-disabled:hover:brightness-[1.08]',
+};
+
+// One class per property, so no two utilities compete (Tailwind decides by its own order, not the class order).
+const classes = computed(() => [
+	BASE,
+	SIZES[props.size],
+	VARIANTS[props.variant],
+	props.pill ? 'rounded-pill' : 'rounded-md',
+	{ 'w-full': props.block },
+]);
 </script>
-
-<style scoped>
-	.btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		border: none;
-		border-radius: 12px;
-		font-family: var(--font-display);
-		font-weight: 700;
-		text-decoration: none;
-		white-space: nowrap;
-		cursor: pointer;
-		transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease, background 0.15s ease;
-	}
-
-	.btn:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-	}
-
-	.btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	.sm {
-		height: 30px;
-		padding: 0 14px;
-		font-size: var(--text-xs);
-	}
-
-	.md {
-		height: 44px;
-		padding: 0 20px;
-		font-size: var(--text-md);
-	}
-
-	.lg {
-		height: 48px;
-		padding: 0 24px;
-		font-size: 15px;
-	}
-
-	.pill {
-		border-radius: var(--radius-pill);
-	}
-
-	.block {
-		width: 100%;
-	}
-
-	.primary {
-		background: var(--color-primary);
-		color: var(--color-on-primary);
-	}
-
-	.gradient {
-		background: linear-gradient(135deg, var(--color-primary), var(--color-primary-container));
-		color: var(--color-on-primary);
-		box-shadow: 0 10px 24px -8px rgba(70, 72, 212, 0.55);
-	}
-
-	.primary:not(:disabled):hover,
-	.gradient:not(:disabled):hover {
-		transform: translateY(-2px);
-		box-shadow: 0 10px 24px -6px rgba(70, 72, 212, 0.5);
-	}
-
-	.gradient:not(:disabled):hover {
-		filter: brightness(1.08);
-	}
-
-	.primary:not(:disabled):active,
-	.gradient:not(:disabled):active {
-		transform: translateY(0);
-	}
-
-	.outline {
-		background: transparent;
-		color: var(--color-on-surface);
-		border: 1.5px solid rgba(118, 117, 134, 0.35);
-	}
-
-	.ghost {
-		background: transparent;
-		color: var(--color-on-surface);
-	}
-
-	.danger {
-		background: var(--color-error);
-		color: var(--color-on-primary);
-	}
-
-	.danger:not(:disabled):hover {
-		filter: brightness(1.08);
-	}
-
-	.outline:not(:disabled):hover,
-	.ghost:not(:disabled):hover {
-		background: rgba(17, 28, 45, 0.06);
-	}
-</style>

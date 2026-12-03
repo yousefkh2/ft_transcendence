@@ -1,27 +1,27 @@
 <template>
-	<footer class="footer">
-		<div class="content">
-			<div class="grid">
-				<div class="brand-col">
-					<div class="brand">
-						<img :src="logo" alt="LingoDash Logo" class="brand-logo" />
-						<span class="brand-name">LingoDash</span>
+	<footer class="border-t border-border px-10 py-12">
+		<div class="max-w-[1200px] mx-auto">
+			<div class="grid grid-cols-[minmax(240px,1.3fr)_minmax(200px,1fr)] gap-8 max-[640px]:grid-cols-1">
+				<div>
+					<div class="flex items-center gap-2.5 mb-3">
+						<img :src="logo" alt="LingoDash Logo" class="w-[30px] h-[30px]" />
+						<span class="font-display font-bold text-[16px] text-on-surface">LingoDash</span>
 					</div>
-					<p class="brand-desc">{{ t('landing.footer.text') }}</p>
+					<p class="max-w-[420px] text-[13.5px] leading-[1.5] text-outline m-0">{{ t('landing.footer.text') }}</p>
 				</div>
 
-				<nav class="links" :aria-label="t('landing.nav.footer')">
-					<a href="#how-it-works">{{ t('landing.nav.howItWorks') }}</a>
-					<a href="#game-modes">{{ t('landing.nav.gameModes') }}</a>
-					<a href="#gamification">{{ t('landing.nav.gamification') }}</a>
+				<nav class="flex flex-wrap items-start gap-5" :aria-label="t('landing.nav.footer')">
+					<a href="#how-it-works" class="text-[13.5px] font-semibold text-on-surface-variant no-underline hover:text-on-surface">{{ t('landing.nav.howItWorks') }}</a>
+					<a href="#game-modes" class="text-[13.5px] font-semibold text-on-surface-variant no-underline hover:text-on-surface">{{ t('landing.nav.gameModes') }}</a>
+					<a href="#gamification" class="text-[13.5px] font-semibold text-on-surface-variant no-underline hover:text-on-surface">{{ t('landing.nav.gamification') }}</a>
 				</nav>
 			</div>
 
-			<div class="bottom">
-				<span class="copyright">{{ t('landing.footer.rights') }}</span>
-				<nav class="legal-links" :aria-label="t('landing.nav.legal')">
-					<RouterLink to="/privacy">{{ t('common.privacyPolicy') }}</RouterLink>
-					<RouterLink to="/terms">{{ t('common.termsOfService') }}</RouterLink>
+			<div class="flex flex-wrap items-center justify-between gap-3 mt-8 pt-5 border-t border-border-subtle">
+				<span class="text-[12.5px] text-outline">{{ t('landing.footer.rights') }}</span>
+				<nav class="flex flex-wrap gap-x-5 gap-y-2" :aria-label="t('landing.nav.legal')">
+					<RouterLink to="/privacy" class="text-[12.5px] font-semibold text-outline no-underline hover:text-on-surface">{{ t('common.privacyPolicy') }}</RouterLink>
+					<RouterLink to="/terms" class="text-[12.5px] font-semibold text-outline no-underline hover:text-on-surface">{{ t('common.termsOfService') }}</RouterLink>
 				</nav>
 			</div>
 		</div>
@@ -32,105 +32,3 @@
 import logo from '../../images/logo-transparent.png';
 import { t } from '../../i18n';
 </script>
-
-<style scoped>
-	.footer {
-		border-top: 1px solid var(--color-border);
-		padding: 48px 40px;
-	}
-
-	.content {
-		max-width: 1200px;
-		margin: 0 auto;
-	}
-
-	.grid {
-		display: grid;
-		grid-template-columns: minmax(240px, 1.3fr) minmax(200px, 1fr);
-		gap: 32px;
-	}
-
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		margin-bottom: 12px;
-	}
-
-	.brand-logo {
-		width: 30px;
-		height: 30px;
-	}
-
-	.brand-name {
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 16px;
-		color: var(--color-on-surface);
-	}
-
-	.brand-desc {
-		max-width: 420px;
-		font-size: 13.5px;
-		line-height: 1.5;
-		color: var(--color-outline);
-		margin: 0;
-	}
-
-	.links {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		gap: 20px;
-	}
-
-	.links a {
-		font-size: 13.5px;
-		font-weight: 600;
-		color: var(--color-on-surface-variant);
-		text-decoration: none;
-	}
-
-	.links a:hover {
-		color: var(--color-on-surface);
-	}
-
-	.bottom {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		margin-top: 32px;
-		padding-top: 20px;
-		border-top: 1px solid var(--color-border-subtle);
-	}
-
-	.legal-links {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px 20px;
-	}
-
-	.legal-links a {
-		font-size: 12.5px;
-		font-weight: 600;
-		color: var(--color-outline);
-		text-decoration: none;
-	}
-
-	.legal-links a:hover {
-		color: var(--color-on-surface);
-	}
-
-	.copyright {
-		font-size: 12.5px;
-		color: var(--color-outline);
-	}
-
-	@media (max-width: 640px) {
-		.grid {
-			grid-template-columns: 1fr;
-		}
-	}
-</style>

@@ -1,8 +1,17 @@
 <template>
-	<div class="avatar" :class="[size, variant]" :title="name">
-		<img v-if="src && !failed" :src="src" alt="" class="picture" @error="failed = true" />
+	<div
+		class="relative flex-none grid place-items-center rounded-pill text-on-primary font-extrabold"
+		:class="[SIZES[size], VARIANTS[variant]]"
+		:title="name"
+	>
+		<img v-if="src && !failed" :src="src" alt="" class="w-full h-full rounded-[inherit] object-cover" @error="failed = true" />
 		<template v-else>{{ initial }}</template>
-		<span v-if="status" class="status" :class="status" aria-hidden="true"></span>
+		<span
+			v-if="status"
+			class="absolute rounded-pill border-solid border-surface-raised"
+			:class="[size === 'lg' ? 'right-0.5 bottom-0.5 w-4 h-4 border-[3px]' : '-right-px -bottom-px w-[11px] h-[11px] border-2', status === 'online' ? 'bg-success' : 'bg-outline']"
+			aria-hidden="true"
+		></span>
 	</div>
 </template>
 
@@ -22,6 +31,17 @@ const props = withDefaults(
 	{ size: 'sm', variant: 'solid' },
 );
 
+const SIZES = {
+	sm: 'w-[34px] h-[34px] text-sm',
+	md: 'w-9 h-9 text-md',
+	lg: 'w-[72px] h-[72px] text-[28px]',
+};
+
+const VARIANTS = {
+	solid: 'bg-primary',
+	gradient: 'bg-[linear-gradient(135deg,var(--color-primary),var(--color-primary-container))]',
+};
+
 const initial = computed(() => props.name?.[0]?.toUpperCase() ?? '?');
 
 const failed = ref(false);
@@ -30,74 +50,3 @@ watch(
 	() => (failed.value = false),
 );
 </script>
-
-<style scoped>
-	.avatar {
-		position: relative;
-		flex: none;
-		display: grid;
-		place-items: center;
-		border-radius: var(--radius-pill);
-		color: var(--color-on-primary);
-		font-weight: 800;
-	}
-
-	.sm {
-		width: 34px;
-		height: 34px;
-		font-size: var(--text-sm);
-	}
-
-	.md {
-		width: 36px;
-		height: 36px;
-		font-size: var(--text-md);
-	}
-
-	.lg {
-		width: 72px;
-		height: 72px;
-		font-size: 28px;
-	}
-
-	.solid {
-		background: var(--color-primary);
-	}
-
-	.gradient {
-		background: linear-gradient(135deg, var(--color-primary), var(--color-primary-container));
-	}
-
-	.picture {
-		width: 100%;
-		height: 100%;
-		border-radius: inherit;
-		object-fit: cover;
-	}
-
-	.status {
-		position: absolute;
-		right: -1px;
-		bottom: -1px;
-		width: 11px;
-		height: 11px;
-		border-radius: var(--radius-pill);
-		border: 2px solid var(--color-surface-raised);
-	}
-
-	.lg .status {
-		right: 2px;
-		bottom: 2px;
-		width: 16px;
-		height: 16px;
-		border-width: 3px;
-	}
-
-	.status.online {
-		background: var(--color-success);
-	}
-
-	.status.offline {
-		background: var(--color-outline);
-	}
-</style>

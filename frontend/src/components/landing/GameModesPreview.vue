@@ -1,43 +1,43 @@
 <template>
-	<section id="game-modes" class="game-modes">
-		<div class="header">
+	<section id="game-modes" class="max-w-[1200px] mx-auto px-10 py-16 max-[900px]:px-4 max-[900px]:py-12">
+		<div class="max-w-[620px] mt-0 mx-auto mb-12 text-center">
 			<BaseEyebrow>{{ t('landing.modes.eyebrow') }}</BaseEyebrow>
-			<h2 class="title">{{ t('landing.modes.title') }}</h2>
+			<h2 class="text-[clamp(28px,4vw,40px)] font-extrabold tracking-[-0.02em] leading-[1.15] mt-3 mb-0 mx-0">{{ t('landing.modes.title') }}</h2>
 		</div>
 
-		<div class="card">
-			<div class="copy">
-				<h3 class="mode-title">{{ t('landing.modes.apartmentTitle') }}</h3>
-				<p class="mode-desc">{{ t('landing.modes.apartmentText') }}</p>
-				<div class="roles">
-					<div class="role-chip" v-for="role in roles" :key="role.name">
-						<span class="role-name">{{ t(role.name) }}</span>
-						<span class="role-desc">{{ t(role.description) }}</span>
+		<div class="grid grid-cols-2 items-center gap-10 bg-surface-inverse rounded-[24px] p-12 max-[900px]:grid-cols-1 max-[900px]:px-6 max-[900px]:py-8">
+			<div>
+				<h3 class="text-[clamp(24px,3vw,32px)] font-extrabold text-on-primary mt-0 mx-0 mb-3">{{ t('landing.modes.apartmentTitle') }}</h3>
+				<p class="max-w-[420px] text-[rgba(255,255,255,0.65)] text-[15px] leading-[1.6] mt-0 mx-0 mb-6">{{ t('landing.modes.apartmentText') }}</p>
+				<div class="flex flex-col gap-2.5">
+					<div v-for="role in roles" :key="role.name" class="flex flex-wrap items-baseline gap-2.5 px-4 py-2.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)]">
+						<span class="font-mono font-bold text-sm tracking-[0.04em] uppercase text-secondary-container">{{ t(role.name) }}</span>
+						<span class="text-[13.5px] text-[rgba(255,255,255,0.6)]">{{ t(role.description) }}</span>
 					</div>
 				</div>
 			</div>
 
-			<div class="split-screen">
-				<div class="pane pane-onsite">
-					<img :src="livingroomBg" alt="" class="pane-bg" />
-					<img :src="lamp" alt="" class="furniture furniture-lamp" />
-					<img :src="sofa" alt="" class="furniture furniture-sofa" />
-					<img :src="plant" alt="" class="furniture furniture-plant" />
-					<span class="pane-label">{{ t('landing.modes.onSite') }}</span>
+			<div class="relative flex aspect-[8/5] rounded-[16px] overflow-hidden shadow-[0_30px_60px_rgba(0,0,0,0.35)]">
+				<div class="relative flex-1 overflow-hidden">
+					<img :src="livingroomBg" alt="" class="absolute inset-0 w-full h-full object-cover object-[35%_65%]" />
+					<img :src="lamp" alt="" class="absolute [image-rendering:pixelated] drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)] w-[16%] left-[10%] bottom-[16%]" />
+					<img :src="sofa" alt="" class="absolute [image-rendering:pixelated] drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)] w-[46%] left-[28%] bottom-[12%]" />
+					<img :src="plant" alt="" class="absolute [image-rendering:pixelated] drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)] w-[18%] left-[76%] bottom-[15%]" />
+					<span class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[3] px-2.5 py-[3px] rounded-pill bg-[rgba(0,0,0,0.45)] font-mono text-[10px] font-bold tracking-[0.08em] uppercase text-on-primary">{{ t('landing.modes.onSite') }}</span>
 				</div>
-				<div class="divider"></div>
-				<div class="pane pane-mc">
-					<img :src="missionControlBg" alt="" class="pane-bg" />
-					<span class="clue clue-1">plant → right of sofa</span>
-					<span class="clue clue-2">lamp → left of sofa</span>
-					<span class="pane-label">{{ t('landing.modes.missionControl') }}</span>
+				<div class="w-[3px] bg-[rgba(255,255,255,0.25)] z-[2]"></div>
+				<div class="relative flex-1 overflow-hidden">
+					<img :src="missionControlBg" alt="" class="absolute inset-0 w-full h-full object-cover object-[center_30%]" />
+					<span class="absolute font-mono font-bold italic text-[clamp(11px,1.6vw,14px)] top-[32%] left-[10%] text-error -rotate-3">plant → right of sofa</span>
+					<span class="absolute font-mono font-bold italic text-[clamp(11px,1.6vw,14px)] top-1/2 left-[14%] text-[#2854c4] rotate-2">lamp → left of sofa</span>
+					<span class="absolute bottom-2 left-1/2 -translate-x-1/2 z-[3] px-2.5 py-[3px] rounded-pill bg-[rgba(0,0,0,0.45)] font-mono text-[10px] font-bold tracking-[0.08em] uppercase text-on-primary">{{ t('landing.modes.missionControl') }}</span>
 				</div>
 			</div>
 		</div>
 
-		<div class="future-modes">
-			<span class="soon-chip" v-for="mode in futureModes" :key="mode">
-				{{ t(mode) }} <em>{{ t('landing.modes.soon') }}</em>
+		<div class="flex flex-wrap justify-center gap-3 mt-8">
+			<span v-for="mode in futureModes" :key="mode" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-pill border-[1.5px] border-dashed border-outline text-on-surface-variant text-md font-semibold">
+				{{ t(mode) }} <em class="not-italic font-mono text-[10px] font-bold tracking-[0.08em] uppercase text-primary">{{ t('landing.modes.soon') }}</em>
 			</span>
 		</div>
 	</section>
@@ -59,229 +59,3 @@ const roles = [
 
 const futureModes = ['landing.modes.marketHaggling', 'landing.modes.doctorsVisit', 'landing.modes.jobInterview'] as const;
 </script>
-
-<style scoped>
-	.game-modes {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 64px 40px;
-	}
-
-	.header {
-		max-width: 620px;
-		margin: 0 auto 48px;
-		text-align: center;
-	}
-
-	.title {
-		font-size: clamp(28px, 4vw, 40px);
-		font-weight: 800;
-		letter-spacing: -0.02em;
-		line-height: 1.15;
-		margin: 12px 0 0;
-	}
-
-	.card {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		align-items: center;
-		gap: 40px;
-		background: var(--color-surface-inverse);
-		border-radius: 24px;
-		padding: 48px;
-	}
-
-	.dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: #4ade80;
-	}
-
-	.mode-title {
-		font-size: clamp(24px, 3vw, 32px);
-		font-weight: 800;
-		color: var(--color-on-primary);
-		margin: 0 0 12px;
-	}
-
-	.mode-desc {
-		max-width: 420px;
-		color: rgba(255, 255, 255, 0.65);
-		font-size: 15px;
-		line-height: 1.6;
-		margin: 0 0 24px;
-	}
-
-	.roles {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-
-	.role-chip {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 10px;
-		padding: 10px 16px;
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.06);
-		border: 1px solid rgba(255, 255, 255, 0.1);
-	}
-
-	.role-name {
-		font-family: var(--font-mono);
-		font-weight: 700;
-		font-size: var(--text-sm);
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		color: var(--color-secondary-container);
-	}
-
-	.role-desc {
-		font-size: 13.5px;
-		color: rgba(255, 255, 255, 0.6);
-	}
-
-	.split-screen {
-		position: relative;
-		display: flex;
-		aspect-ratio: 8 / 5;
-		border-radius: 16px;
-		overflow: hidden;
-		box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35);
-	}
-
-	.pane {
-		position: relative;
-		flex: 1;
-		overflow: hidden;
-	}
-
-	.pane-bg {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-
-	.pane-onsite .pane-bg {
-		object-position: 35% 65%;
-	}
-
-	.pane-mc .pane-bg {
-		object-position: center 30%;
-	}
-
-	.divider {
-		width: 3px;
-		background: rgba(255, 255, 255, 0.25);
-		z-index: 2;
-	}
-
-	.pane-label {
-		position: absolute;
-		bottom: 8px;
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 3;
-		padding: 3px 10px;
-		border-radius: var(--radius-pill);
-		background: rgba(0, 0, 0, 0.45);
-		font-family: var(--font-mono);
-		font-size: 10px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-on-primary);
-	}
-
-	.furniture {
-		position: absolute;
-		image-rendering: pixelated;
-		filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35));
-	}
-
-	.furniture-sofa {
-		width: 46%;
-		left: 28%;
-		bottom: 12%;
-	}
-
-	.furniture-plant {
-		width: 18%;
-		left: 76%;
-		bottom: 15%;
-	}
-
-	.furniture-lamp {
-		width: 16%;
-		left: 10%;
-		bottom: 16%;
-	}
-
-	.clue {
-		position: absolute;
-		font-family: var(--font-mono);
-		font-weight: 700;
-		font-style: italic;
-		font-size: clamp(11px, 1.6vw, 14px);
-	}
-
-	.clue-1 {
-		top: 32%;
-		left: 10%;
-		color: var(--color-error);
-		transform: rotate(-3deg);
-	}
-
-	.clue-2 {
-		top: 50%;
-		left: 14%;
-		color: #2854c4;
-		transform: rotate(2deg);
-	}
-
-	.future-modes {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 12px;
-		margin-top: 32px;
-	}
-
-	.soon-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		padding: 10px 20px;
-		border-radius: var(--radius-pill);
-		border: 1.5px dashed var(--color-outline);
-		color: var(--color-on-surface-variant);
-		font-size: var(--text-md);
-		font-weight: 600;
-	}
-
-	.soon-chip em {
-		font-style: normal;
-		font-family: var(--font-mono);
-		font-size: 10px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-primary);
-	}
-
-	@media (max-width: 900px) {
-		.game-modes {
-			padding: 48px 16px;
-		}
-
-		.card {
-			grid-template-columns: 1fr;
-			padding: 32px 24px;
-		}
-	}
-</style>

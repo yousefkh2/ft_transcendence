@@ -1,14 +1,19 @@
 <template>
-	<div class="toasts" aria-live="polite" aria-atomic="false">
-		<TransitionGroup name="toast">
-			<div v-for="a in visible" :key="a.id" class="toast">
-				<span class="icon" aria-hidden="true"><BaseIcon :name="ACHIEVEMENT_ICONS[a.id]" :size="20" /></span>
-				<div class="body">
-					<p class="eyebrow">{{ t('achievements.toastTitle') }}</p>
-					<p class="title">{{ t(`achievements.items.${a.id}.title`) }}</p>
-					<p class="text">{{ t(`achievements.items.${a.id}.text`) }}</p>
+	<div class="fixed right-5 bottom-5 z-[60] grid gap-2.5 w-[min(360px,calc(100vw-32px))]" aria-live="polite" aria-atomic="false">
+		<TransitionGroup
+			enter-active-class="transition-[opacity,transform] duration-[250ms] ease-[ease] motion-reduce:transition-none"
+			leave-active-class="transition-[opacity,transform] duration-[250ms] ease-[ease] motion-reduce:transition-none"
+			enter-from-class="opacity-0 [transform:translateY(12px)]"
+			leave-to-class="opacity-0 [transform:translateY(12px)]"
+		>
+			<div v-for="a in visible" :key="a.id" class="flex items-start gap-3 p-3.5 rounded-lg bg-surface-inverse text-[#fff] shadow-md">
+				<span class="grid place-items-center w-10 h-10 shrink-0 rounded-sm bg-[linear-gradient(135deg,var(--color-primary),var(--color-primary-container))]" aria-hidden="true"><BaseIcon :name="ACHIEVEMENT_ICONS[a.id]" :size="20" /></span>
+				<div class="flex-1 min-w-0">
+					<p class="m-0 font-mono text-2xs font-bold tracking-[0.08em] uppercase text-[#b9baff]">{{ t('achievements.toastTitle') }}</p>
+					<p class="m-0 font-extrabold text-[15px]">{{ t(`achievements.items.${a.id}.title`) }}</p>
+					<p class="m-0 text-[12.5px] text-[rgba(255,255,255,0.8)]">{{ t(`achievements.items.${a.id}.text`) }}</p>
 				</div>
-				<button type="button" class="close" :aria-label="t('common.close')" @click="dismiss(a.id)">
+				<button type="button" class="border-none bg-transparent text-[rgba(255,255,255,0.8)] cursor-pointer p-0.5 rounded-[6px] focus-visible:outline-2 focus-visible:outline-[#fff]" :aria-label="t('common.close')" @click="dismiss(a.id)">
 					<BaseIcon name="close" :size="16" />
 				</button>
 			</div>
@@ -47,96 +52,3 @@ onMounted(async () => {
 
 onUnmounted(() => timers.forEach(clearTimeout));
 </script>
-
-<style scoped>
-	.toasts {
-		position: fixed;
-		right: 20px;
-		bottom: 20px;
-		z-index: 60;
-		display: grid;
-		gap: 10px;
-		width: min(360px, calc(100vw - 32px));
-	}
-
-	.toast {
-		display: flex;
-		align-items: flex-start;
-		gap: 12px;
-		padding: 14px;
-		border-radius: var(--radius-lg);
-		background: var(--color-surface-inverse);
-		color: #fff;
-		box-shadow: var(--shadow-md);
-	}
-
-	.icon {
-		display: grid;
-		place-items: center;
-		width: 40px;
-		height: 40px;
-		flex-shrink: 0;
-		border-radius: var(--radius-sm);
-		background: linear-gradient(135deg, var(--color-primary), var(--color-primary-container));
-	}
-
-	.body {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.body p {
-		margin: 0;
-	}
-
-	.eyebrow {
-		font-family: var(--font-mono);
-		font-size: var(--text-2xs);
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		/* Light tint of the primary purple: readable on the dark toast. */
-		color: #b9baff;
-	}
-
-	.title {
-		font-weight: 800;
-		font-size: 15px;
-	}
-
-	.text {
-		font-size: 12.5px;
-		color: rgba(255, 255, 255, 0.8);
-	}
-
-	.close {
-		border: none;
-		background: none;
-		color: rgba(255, 255, 255, 0.8);
-		cursor: pointer;
-		padding: 2px;
-		border-radius: 6px;
-	}
-
-	.close:focus-visible {
-		outline: 2px solid #fff;
-	}
-
-	.toast-enter-active,
-	.toast-leave-active {
-		transition: opacity 0.25s ease, transform 0.25s ease;
-	}
-
-	.toast-enter-from,
-	.toast-leave-to {
-		opacity: 0;
-		transform: translateY(12px);
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.toast-enter-active,
-		.toast-leave-active {
-			transition: none;
-		}
-	}
-</style>

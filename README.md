@@ -517,6 +517,21 @@ more than a "use a library" task.
   - review the project against the subject and the evaluation sheet and list missing or
     half-done modules.
 
+- **Claude Cowork** was used by dreule as a reviewer and explainer.
+  Every code change was typed and tested by dreule himself. Claude was used to:
+  - clarify backend architecture concepts before building them (structure of the Echo API
+    with handlers / middleware / db layers, the in-memory WebSocket hub with rooms and roles,
+    why roles are resolved from the database instead of trusting the client)
+  - explain concepts before implementing them (WebRTC signalling: offer / answer / ICE,
+    TLS termination with nginx, WebSocket origin checks)
+  - review pull requests, e.g. the session role resolution (#21), and point out bugs
+    (missing `game_sessions` update in `FinishMatch`, wrong JSON tag)
+  - help debug problems, e.g. a teammate's failing register request (multi-line `curl`
+    sent no body) and an invalid `docker-compose.yml` (service at the wrong level)
+  - suggest test cases for the WebSocket room lifecycle and how to make the hub testable
+    (injectable allowed origins instead of a hardcoded `localhost:5173`)
+  - check the module list and mandatory requirements against the subject
+
 
 ## Known Limitations
 

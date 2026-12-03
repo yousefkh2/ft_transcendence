@@ -20,6 +20,9 @@ const ACCENT_GREEN := Color(0.23, 0.6, 0.27, 1)
 const INSTRUCTION_FONT_SIZE := 60
 const INSTRUCTION_MIN_FONT_SIZE := 32
 const TOAST_SECONDS := 2.5
+# Reconnect attempts wait 1, 2, 4, ... seconds, at most this long. The server keeps our role
+# for 30 seconds (hub.DefaultReconnectGrace), so several attempts fit in.
+const MAX_RECONNECT_DELAY := 8.0
 
 @onready var game_timer: Timer = $GameTimer
 @onready var timer_label: Label = $TimerLabel
@@ -30,6 +33,12 @@ var remaining_seconds := STARTING_SECONDS
 var end_screen: Control
 var returning_to_lobby := false
 var game_room_join_sent := false
+# Set while our own connection is down and we keep trying to reconnect.
+var connection_lost := false
+var reconnect_delay := 1.0
+var reconnect_wait := 0.0
+# Lasting message under the timer ("Reconnecting..."); the toast fades out by itself.
+var status_label: Label
 
 # Which side of the game this scene is; the scene's nodes tell us.
 var is_on_site := false
@@ -135,9 +144,13 @@ func _show_check_result(solved: bool, correct: int, attempts: int) -> void:
 
 # --- Networking --------------------------------------------------------------
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	game_socket.poll()
-	if game_socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+	var state := game_socket.get_ready_state()
+	if state == WebSocketPeer.STATE_CLOSED:
+		_retry_connection(delta)
+		return
+	if state != WebSocketPeer.STATE_OPEN:
 		return
 	if not game_room_join_sent:
 		_join_game_room()
@@ -154,6 +167,7 @@ func _handle_server_message(response: Dictionary) -> void:
 		payload = {}
 	match response.get("type", ""):
 		"room.joined":
+			_restore_round(response)
 			if is_on_site:
 				_send_layout()
 			else:
@@ -168,6 +182,11 @@ func _handle_server_message(response: Dictionary) -> void:
 		"game.check_result":
 			if is_on_site and not end_screen:
 				_show_check_result(bool(payload.get("solved", false)), int(payload.get("correct", 0)), int(payload.get("attemptsLeft", attempts_left)))
+		"player.reconnecting":
+			if not end_screen:
+				_set_status(tr("_GAME_PARTNER_RECONNECTING_"))
+		"player.reconnected":
+			_set_status("")
 		"player.disconnected":
 			# Once the round is over (time's up or solved) let each player
 			# leave the end screen on their own instead of pulling both out.
@@ -175,6 +194,40 @@ func _handle_server_message(response: Dictionary) -> void:
 				return
 			GameState.lobby_message = tr("_GAME_PLAYER_LEFT_")
 			_return_to_main_lobby()
+
+## The connection dropped: keep the round on screen and reconnect with a growing delay.
+## room.join on the new connection gets our role back (the server holds it for 30 seconds).
+func _retry_connection(delta: float) -> void:
+	if end_screen or returning_to_lobby:
+		return
+	if not connection_lost:
+		connection_lost = true
+		reconnect_delay = 1.0
+		reconnect_wait = reconnect_delay
+		_set_status(tr("_GAME_RECONNECTING_"))
+	reconnect_wait -= delta
+	if reconnect_wait > 0.0:
+		return
+	reconnect_delay = minf(reconnect_delay * 2.0, MAX_RECONNECT_DELAY)
+	reconnect_wait = reconnect_delay
+	game_socket = WebSocketPeer.new()
+	game_room_join_sent = false
+	var error := game_socket.connect_to_url(GameState.ws_url("/ws"))
+	if error != OK:
+		GameState.log_error("Reconnect failed to start: %s" % error)
+
+## room.joined carries the server's view of the round: after a reconnect (or a late join) the
+## timer and the checks left follow the server instead of this client's own count.
+func _restore_round(response: Dictionary) -> void:
+	if connection_lost:
+		connection_lost = false
+		_set_status("")
+	var server_seconds := int(response.get("remainingSeconds", 0))
+	if server_seconds > 0:
+		remaining_seconds = server_seconds
+		_update_timer_label()
+	attempts_left = MAX_ATTEMPTS - int(response.get("failedChecks", 0))
+	_update_attempts_label()
 
 func _join_game_room() -> void:
 	game_socket.send_text(JSON.stringify({
@@ -236,6 +289,20 @@ func _show_toast(text: String, title_text: String = "") -> void:
 	toast_tween = create_tween()
 	toast_tween.tween_interval(TOAST_SECONDS)
 	toast_tween.tween_property(toast, "modulate:a", 0.0, 0.4)
+
+## Lasting message at the top of the screen; an empty text hides it.
+func _set_status(text: String) -> void:
+	if not status_label:
+		status_label = _make_label(44, ACCENT_YELLOW)
+		status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		status_label.add_theme_color_override("font_shadow_color", Color(0.07058824, 0.07058824, 0.07058824, 1))
+		status_label.add_theme_constant_override("shadow_offset_x", 3)
+		status_label.add_theme_constant_override("shadow_offset_y", 3)
+		add_child(status_label)
+	status_label.text = text
+	status_label.visible = text != ""
+	status_label.reset_size()
+	status_label.position = Vector2((size.x - status_label.size.x) / 2.0, 140)
 
 func _make_label(font_size: int, color: Color) -> Label:
 	var label := Label.new()

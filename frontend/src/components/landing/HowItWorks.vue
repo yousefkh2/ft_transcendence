@@ -1,15 +1,15 @@
 <template>
-	<section id="how-it-works" class="how-it-works">
-		<div class="header">
+	<section id="how-it-works" class="max-w-[1200px] mx-auto px-10 py-16 max-[900px]:px-4 max-[900px]:py-12">
+		<div class="max-w-[620px] mt-0 mx-auto mb-12 text-center">
 			<BaseEyebrow>{{ t('landing.steps.eyebrow') }}</BaseEyebrow>
-			<h2 class="title">{{ t('landing.steps.title') }}</h2>
+			<h2 class="text-[clamp(28px,4vw,40px)] font-extrabold tracking-[-0.02em] leading-[1.15] mt-3 mb-0 mx-0">{{ t('landing.steps.title') }}</h2>
 		</div>
 
-		<div class="grid">
+		<div class="grid grid-cols-[repeat(auto-fit,minmax(230px,1fr))] gap-5">
 			<BaseCard v-for="step in steps" :key="step.number" size="lg">
-				<span class="step-number">{{ step.number }}</span>
-				<h3 class="card-title">{{ t(step.title) }}</h3>
-				<p class="card-desc">{{ t(step.description) }}</p>
+				<span class="block font-mono font-extrabold text-[20px] text-primary-container mb-3">{{ step.number }}</span>
+				<h3 class="text-[18px] font-bold mt-0 mx-0 mb-2">{{ t(step.title) }}</h3>
+				<p class="text-[14.5px] leading-[1.5] text-on-surface-variant m-0">{{ t(step.description) }}</p>
 			</BaseCard>
 		</div>
 	</section>
@@ -26,59 +26,3 @@ const steps = [
 	{ number: '04', title: 'landing.steps.reviewTitle', description: 'landing.steps.reviewText' },
 ] as const;
 </script>
-
-<style scoped>
-	.how-it-works {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 64px 40px;
-	}
-
-	.header {
-		max-width: 620px;
-		margin: 0 auto 48px;
-		text-align: center;
-	}
-
-	.title {
-		font-size: clamp(28px, 4vw, 40px);
-		font-weight: 800;
-		letter-spacing: -0.02em;
-		line-height: 1.15;
-		margin: 12px 0 0;
-	}
-
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-		gap: 20px;
-	}
-
-	.step-number {
-		display: block;
-		font-family: var(--font-mono);
-		font-weight: 800;
-		font-size: 20px;
-		color: var(--color-primary-container);
-		margin-bottom: 12px;
-	}
-
-	.card-title {
-		font-size: 18px;
-		font-weight: 700;
-		margin: 0 0 8px;
-	}
-
-	.card-desc {
-		font-size: 14.5px;
-		line-height: 1.5;
-		color: var(--color-on-surface-variant);
-		margin: 0;
-	}
-
-	@media (max-width: 900px) {
-		.how-it-works {
-			padding: 48px 16px;
-		}
-	}
-</style>

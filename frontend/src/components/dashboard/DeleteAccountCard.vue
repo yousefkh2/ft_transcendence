@@ -1,13 +1,13 @@
 <template>
-	<BaseCard tag="section" class="delete-card" aria-labelledby="delete-account-title">
-		<h2 id="delete-account-title">{{ t('deleteAccount.title') }}</h2>
-		<p class="text">{{ t('deleteAccount.text') }}</p>
+	<BaseCard tag="section" aria-labelledby="delete-account-title">
+		<h2 id="delete-account-title" class="mt-0 mx-0 mb-1.5 text-lg font-extrabold">{{ t('deleteAccount.title') }}</h2>
+		<p class="mt-0 mx-0 mb-4 max-w-[560px] text-[13.5px] leading-[1.5] text-on-surface-variant">{{ t('deleteAccount.text') }}</p>
 
-		<BaseButton v-if="!open" variant="outline" size="sm" pill class="start" @click="open = true">
+		<BaseButton v-if="!open" variant="outline" size="sm" pill class="text-error! border-[rgba(209,53,43,0.35)]!" @click="open = true">
 			{{ t('deleteAccount.start') }}
 		</BaseButton>
 
-		<form v-else class="confirm" novalidate @submit.prevent="submit">
+		<form v-else class="grid gap-3.5 max-w-[360px]" novalidate @submit.prevent="submit">
 			<BaseInput
 				v-model="password"
 				:label="t('deleteAccount.confirmLabel')"
@@ -15,7 +15,7 @@
 				autocomplete="current-password"
 				:error="error"
 			/>
-			<div class="buttons">
+			<div class="flex flex-wrap gap-2.5">
 				<BaseButton type="submit" variant="danger" size="sm" pill :disabled="deleting">
 					{{ deleting ? t('deleteAccount.deleting') : t('deleteAccount.confirm') }}
 				</BaseButton>
@@ -64,36 +64,3 @@ async function submit() {
 	}
 }
 </script>
-
-<style scoped>
-	h2 {
-		margin: 0 0 6px;
-		font-size: var(--text-lg);
-		font-weight: 800;
-	}
-
-	.text {
-		margin: 0 0 16px;
-		max-width: 560px;
-		font-size: 13.5px;
-		line-height: 1.5;
-		color: var(--color-on-surface-variant);
-	}
-
-	.start {
-		color: var(--color-error);
-		border-color: rgba(209, 53, 43, 0.35);
-	}
-
-	.confirm {
-		display: grid;
-		gap: 14px;
-		max-width: 360px;
-	}
-
-	.buttons {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-</style>

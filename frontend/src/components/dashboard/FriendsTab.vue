@@ -1,12 +1,13 @@
 <template>
-	<div class="friends">
-		<div class="friends-toolbar">
+	<!-- minmax(0, ...) lets the column shrink below its content, so long text wraps instead of overflowing. -->
+	<div class="grid grid-cols-[minmax(0,1fr)] gap-[22px]">
+		<div class="flex flex-wrap justify-between items-end gap-5">
 			<div>
-				<h1>{{ t('friends.title') }}</h1>
-				<p class="subtitle">{{ t('friends.subtitle') }}</p>
+				<h1 class="text-[26px] leading-[0.95] font-extrabold mt-0 mx-0 mb-1.5 tracking-[-0.02em]">{{ t('friends.title') }}</h1>
+				<p class="m-0 text-outline text-[14.5px]">{{ t('friends.subtitle') }}</p>
 			</div>
-			<form class="add-form" @submit.prevent="addFriend">
-				<BaseInput v-model="newUsername" name="friend-username" size="sm" class="add-input" :error="addError" type="text" :placeholder="t('friends.addPlaceholder')" :aria-label="t('friends.addLabel')" :disabled="sending" />
+			<form class="flex gap-2.5 max-[720px]:w-full" @submit.prevent="addFriend">
+				<BaseInput v-model="newUsername" name="friend-username" size="sm" class="min-w-[200px] max-[720px]:flex-1 max-[720px]:min-w-0" :error="addError" type="text" :placeholder="t('friends.addPlaceholder')" :aria-label="t('friends.addLabel')" :disabled="sending" />
 				<BaseButton type="submit" :disabled="sending || !newUsername.trim()"><BaseIcon name="user-plus" :size="16" />{{ t('friends.add') }}</BaseButton>
 			</form>
 		</div>
@@ -16,15 +17,15 @@
 		<BaseAlert v-if="actionError">{{ actionError }}</BaseAlert>
 
 		<BaseCard v-if="requests.length" tag="section">
-			<h2 class="panel-title">{{ t('friends.pending') }}</h2>
-			<div class="request-list">
-				<div v-for="request in requests" :key="request.id" class="row">
+			<h2 class="text-lg font-extrabold mt-0 mx-0 mb-4">{{ t('friends.pending') }}</h2>
+			<div class="grid gap-2.5">
+				<div v-for="request in requests" :key="request.id" class="flex items-center gap-3 px-3.5 py-3 rounded-[13px] bg-surface border border-border-subtle max-[480px]:flex-wrap">
 					<BaseAvatar :name="request.requesterUsername" :src="apiAssetUrl(request.requesterAvatarUrl)" />
-					<div class="row-info">
-						<RouterLink :to="{ name: 'user-profile', params: { username: request.requesterUsername } }" class="row-name">{{ request.requesterUsername }}</RouterLink>
-						<div class="row-meta">{{ t('friends.sent', { date: formatDate(request.createdAt) }) }}</div>
+					<div class="flex-1 min-w-0">
+						<RouterLink :to="{ name: 'user-profile', params: { username: request.requesterUsername } }" class="block text-inherit no-underline text-[13.5px] font-bold overflow-hidden text-ellipsis whitespace-nowrap hover:underline">{{ request.requesterUsername }}</RouterLink>
+						<div class="text-[11.5px] text-outline">{{ t('friends.sent', { date: formatDate(request.createdAt) }) }}</div>
 					</div>
-					<div class="row-actions">
+					<div class="flex gap-2 max-[480px]:w-full max-[480px]:justify-end">
 						<BaseButton size="sm" pill @click="respond(request.id, 'accept')">{{ t('friends.accept') }}</BaseButton>
 						<BaseButton variant="outline" size="sm" pill @click="respond(request.id, 'decline')">{{ t('friends.ignore') }}</BaseButton>
 					</div>
@@ -33,22 +34,22 @@
 		</BaseCard>
 
 		<BaseCard tag="section">
-			<h2 class="panel-title">{{ t('friends.yours') }}</h2>
+			<h2 class="text-lg font-extrabold mt-0 mx-0 mb-4">{{ t('friends.yours') }}</h2>
 			<ListSkeleton v-if="status === 'loading'" :label="t('friends.loading')" avatar />
 			<BaseAlert v-else-if="status === 'error'" @retry="loadFriendsAndRequests">
 				{{ t('friends.loadError') }}
 			</BaseAlert>
-			<div v-else-if="friends.length" class="friend-list">
-				<div v-for="friend in friends" :key="friend.friendId" class="row">
+			<div v-else-if="friends.length" class="grid gap-2.5">
+				<div v-for="friend in friends" :key="friend.friendId" class="flex items-center gap-3 px-3.5 py-3 rounded-[13px] bg-surface border border-border-subtle max-[480px]:flex-wrap">
 					<BaseAvatar :name="friend.friendUsername" :src="apiAssetUrl(friend.avatarUrl)" :status="friend.online ? 'online' : 'offline'" />
-					<div class="row-info">
-						<RouterLink :to="{ name: 'user-profile', params: { username: friend.friendUsername } }" class="row-name">{{ friend.friendUsername }}</RouterLink>
-						<div class="row-meta">
-							<span :class="{ online: friend.online }">{{ formatLastSeen(friend.online, friend.lastSeenAt) }}</span>
+					<div class="flex-1 min-w-0">
+						<RouterLink :to="{ name: 'user-profile', params: { username: friend.friendUsername } }" class="block text-inherit no-underline text-[13.5px] font-bold overflow-hidden text-ellipsis whitespace-nowrap hover:underline">{{ friend.friendUsername }}</RouterLink>
+						<div class="text-[11.5px] text-outline">
+							<span :class="{ 'text-on-success-container font-bold': friend.online }">{{ formatLastSeen(friend.online, friend.lastSeenAt) }}</span>
 							· {{ t('friends.since', { date: formatDate(friend.createdAt) }) }}
 						</div>
 					</div>
-					<div class="row-actions">
+					<div class="flex gap-2 max-[480px]:w-full max-[480px]:justify-end">
 						<template v-if="confirmingId === friend.friendId">
 							<BaseButton variant="danger" size="sm" pill :disabled="removing" @click="remove(friend)">
 								{{ t('friends.removeConfirm') }}
@@ -80,7 +81,7 @@
 					</div>
 				</div>
 			</div>
-			<p v-else class="empty-hint">{{ t('friends.none') }}</p>
+			<p v-else class="m-0 text-sm text-outline">{{ t('friends.none') }}</p>
 		</BaseCard>
 	</div>
 </template>
@@ -205,128 +206,3 @@ async function respond(id: string, action: 'accept' | 'decline') {
 // Polling keeps the online status and new requests up to date.
 usePolling(loadFriendsAndRequests, PRESENCE_INTERVAL_MS);
 </script>
-
-<style scoped>
-	.friends {
-		display: grid;
-		/* minmax(0, ...) lets the column shrink below its content, so long text wraps instead of overflowing. */
-		grid-template-columns: minmax(0, 1fr);
-		gap: 22px;
-	}
-
-	.friends-toolbar {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-end;
-		gap: 20px;
-		flex-wrap: wrap;
-	}
-
-	.friends-toolbar h1 {
-		font-size: 26px;
-		line-height: 0.95;
-		font-weight: 800;
-		margin: 0 0 6px;
-		letter-spacing: -0.02em;
-	}
-
-	.subtitle {
-		margin: 0;
-		color: var(--color-outline);
-		font-size: 14.5px;
-	}
-
-	.add-form {
-		display: flex;
-		gap: 10px;
-	}
-
-	.add-input {
-		min-width: 200px;
-	}
-
-	.panel-title {
-		font-size: var(--text-lg);
-		font-weight: 800;
-		margin: 0 0 16px;
-	}
-
-	.request-list,
-	.friend-list {
-		display: grid;
-		gap: 10px;
-	}
-
-	.row {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 12px 14px;
-		border-radius: 13px;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border-subtle);
-	}
-
-	.row-info {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.row-name {
-		display: block;
-		color: inherit;
-		text-decoration: none;
-		font-size: 13.5px;
-		font-weight: 700;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.row-name:hover {
-		text-decoration: underline;
-	}
-
-	.row-meta {
-		font-size: 11.5px;
-		color: var(--color-outline);
-	}
-
-	.row-meta .online {
-		color: var(--color-on-success-container);
-		font-weight: 700;
-	}
-
-	.row-actions {
-		display: flex;
-		gap: 8px;
-	}
-
-	.empty-hint {
-		margin: 0;
-		font-size: var(--text-sm);
-		color: var(--color-outline);
-	}
-
-	@media (max-width: 720px) {
-		.add-form {
-			width: 100%;
-		}
-
-		.add-input {
-			flex: 1;
-			min-width: 0;
-		}
-	}
-
-	@media (max-width: 480px) {
-		.row {
-			flex-wrap: wrap;
-		}
-
-		.row-actions {
-			width: 100%;
-			justify-content: flex-end;
-		}
-	}
-</style>

@@ -1,5 +1,8 @@
 <template>
-	<span class="badge" :class="variant">
+	<span
+		class="inline-flex items-center gap-[5px] px-2.5 py-[3px] rounded-pill text-xs font-bold leading-[1.4] whitespace-nowrap"
+		:class="VARIANTS[variant]"
+	>
 		<BaseIcon v-if="icon" :name="icon" :size="13" />
 		<slot />
 	</span>
@@ -16,33 +19,11 @@ withDefaults(
 	}>(),
 	{ variant: 'neutral', icon: undefined },
 );
+
+const VARIANTS = {
+	neutral: 'bg-fill-muted text-outline',
+	success: 'bg-success-container text-on-success-container',
+	// Solid, so it stays readable on tinted backgrounds too (like the own row in the leaderboard).
+	primary: 'bg-primary text-on-primary',
+};
 </script>
-
-<style scoped>
-	.badge {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 3px 10px;
-		border-radius: var(--radius-pill);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		line-height: 1.4;
-		white-space: nowrap;
-	}
-
-	.neutral {
-		background: var(--color-fill-muted);
-		color: var(--color-outline);
-	}
-
-	.success {
-		background: var(--color-success-container);
-		color: var(--color-on-success-container);
-	}
-
-	.primary {
-		background: var(--color-focus-ring);
-		color: var(--color-primary);
-	}
-</style>
