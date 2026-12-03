@@ -41,6 +41,7 @@ var (
 	ErrAlreadyJoined         = errors.New("already joined this lobby")
 	ErrNotInLobby            = errors.New("user is not part of this lobby")
 	ErrLobbyNotStarted       = errors.New("lobby has not started yet")
+	ErrLobbyFinished         = errors.New("this match is already over")
 	ErrNotHost               = errors.New("only the host can do this")
 	ErrUnsupportedLang       = errors.New("unsupported language")
 	ErrLobbyLanguageMismatch = errors.New("lobby language does not match your current language")
@@ -385,9 +386,10 @@ func LeaveLobby(ctx context.Context, pool *pgxpool.Pool, code, userID string) er
 	}
 	defer tx.Rollback(ctx)
 
+	// A finished round is match history: leaving it must not delete the round or its players.
 	var sessionID, hostUserID string
 	err = tx.QueryRow(ctx,
-		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 FOR UPDATE`,
+		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 AND status <> 'completed' FOR UPDATE`,
 		code,
 	).Scan(&sessionID, &hostUserID)
 	if err != nil {
@@ -420,9 +422,10 @@ func RemoveDisconnectedParticipant(ctx context.Context, pool *pgxpool.Pool, code
 	}
 	defer tx.Rollback(ctx)
 
+	// A finished round is match history: a late disconnect must not remove its players.
 	var sessionID, hostUserID string
 	if err := tx.QueryRow(ctx,
-		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 FOR UPDATE`,
+		`SELECT id, host_user_id FROM game_sessions WHERE code = $1 AND status <> 'completed' FOR UPDATE`,
 		code,
 	).Scan(&sessionID, &hostUserID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -477,20 +480,34 @@ func RemoveDisconnectedParticipant(ctx context.Context, pool *pgxpool.Pool, code
 	return tx.Commit(ctx)
 }
 
+// AbandonLobby deletes a lobby whose match started but never really began, for example because
+// a player closed the tab during the switch to the game. Nothing is saved, so the round does not
+// show up in anyone's match history. A finished round is never touched.
+func AbandonLobby(ctx context.Context, pool *pgxpool.Pool, code string) error {
+	_, err := pool.Exec(ctx, `DELETE FROM game_sessions WHERE code = $1 AND status <> 'completed'`, code)
+	return err
+}
+
 func GetParticipantRole(ctx context.Context, pool *pgxpool.Pool, code, userID string) (sessionID, role string, err error) {
 	var roleNullable *string
+	var status string
 	err = pool.QueryRow(ctx,
-		`SELECT gs.id, sp.role
+		`SELECT gs.id, sp.role, gs.status
 		FROM game_sessions gs
 		JOIN session_participants sp ON sp.session_id = gs.id
 		WHERE gs.code = $1 AND sp.user_id = $2`,
 		code, userID,
-	).Scan(&sessionID, &roleNullable)
+	).Scan(&sessionID, &roleNullable, &status)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", "", ErrNotInLobby
 		}
 		return "", "", err
+	}
+	// A saved match (solved, lost, or closed because a player did not come back) cannot be
+	// joined again: that would start a new round in it.
+	if status == "completed" {
+		return "", "", ErrLobbyFinished
 	}
 	if roleNullable == nil {
 		return "", "", ErrLobbyNotStarted

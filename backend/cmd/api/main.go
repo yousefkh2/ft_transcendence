@@ -30,6 +30,7 @@ func main() {
 	chatHandler := &handler.ChatHandler{DB: pool, Push: hub.PushChat}
 
 	e := echo.New()
+	e.HTTPErrorHandler = middleware.ErrorHandler(e)
 	e.Use(echomw.Recover())
 	e.Use(middleware.WithCors)
 	e.GET("/", handler.HandleRoot)
@@ -90,6 +91,7 @@ func main() {
 	realtimeLobbies := e.Group("/api/v2/lobbies", middleware.EchoWithAuth)
 	realtimeLobbies.POST("", realtimeLobbyHandler.HandleCreateLobby)
 	realtimeLobbies.POST("/:code/join", realtimeLobbyHandler.HandleJoinLobby)
+	realtimeLobbies.GET("/rejoin", realtimeLobbyHandler.HandleRejoin)
 
 	port := handler.Getenv("PORT", "8080")
 	addr := ":" + port

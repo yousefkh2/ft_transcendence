@@ -9,5 +9,6 @@ import(
 var WithCors = echomw.CORSWithConfig(echomw.CORSConfig{
 	AllowOrigins: []string{"http://localhost:5173"},
 	AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions},
-	AllowHeaders: []string{"Content-Type", "Authorization"},
+	AllowHeaders: []string{"Content-Type", "Authorization", SoftErrorsHeader},
+	ExposeHeaders: []string{ErrorStatusHeader},
 })

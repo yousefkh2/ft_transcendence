@@ -57,6 +57,13 @@ func (f *fakeRoleResolver) GetParticipantRole(ctx context.Context, code, userID 
 
 func newTestServer(t *testing.T, roles hub.RoleResolver) *httptest.Server {
 	t.Helper()
+	_, server := newTestHubServer(t, roles)
+	return server
+}
+
+// newTestHubServer also returns the hub, for tests that look at its state directly.
+func newTestHubServer(t *testing.T, roles hub.RoleResolver) (*hub.Hub, *httptest.Server) {
+	t.Helper()
 
 	h := hub.NewHubWithOrigins([]string{"*"}, roles)
 	h.ReconnectGrace = testReconnectGrace
@@ -67,7 +74,7 @@ func newTestServer(t *testing.T, roles hub.RoleResolver) *httptest.Server {
 	server := httptest.NewServer(e)
 	t.Cleanup(server.Close)
 
-	return server
+	return h, server
 }
 
 // testReconnectGrace keeps the disconnect tests fast; a rejoin in a test takes a few milliseconds.
@@ -374,6 +381,150 @@ func TestRoomJoin_ReconnectWithinGraceKeepsRound(t *testing.T) {
 	var late model.ServerMessage
 	if err := wsjson.Read(ctx, bobConn, &late); err == nil {
 		t.Fatalf("expected no more messages, got %s", late.Type)
+	}
+}
+
+func TestRoomLeave_PausesRoundUntilReconnect(t *testing.T) {
+	roles := newFakeRoleResolver()
+	alice := uniqueUserID(t, "alice")
+	bob := uniqueUserID(t, "bob")
+	roles.assign("PAUSE", alice, "mission_control")
+	roles.assign("PAUSE", bob, "on_site")
+
+	server := newTestServer(t, roles)
+	aliceConn := dial(t, server)
+	bobConn := dial(t, server)
+	joinRoom(t, aliceConn, "PAUSE", alice)
+	joinRoom(t, bobConn, "PAUSE", bob)
+
+	_ = aliceConn.Close(websocket.StatusNormalClosure, "")
+	reconnecting := readMessage(t, bobConn, 2*time.Second)
+	if reconnecting.Type != "player.reconnecting" || !reconnecting.Paused {
+		t.Fatalf("expected player.reconnecting with the round paused, got %+v", reconnecting)
+	}
+	if reconnecting.RemainingSeconds <= 0 || reconnecting.ReconnectSeconds <= 0 {
+		t.Fatalf("expected the round time and the reconnect wait, got %+v", reconnecting)
+	}
+
+	rejoined := joinRoom(t, dial(t, server), "PAUSE", alice)
+	if rejoined.Type != "room.joined" || rejoined.Paused {
+		t.Fatalf("expected room.joined with the round running again, got %+v", rejoined)
+	}
+	// The clock stood still: no more than the second of rounding is lost.
+	if rejoined.RemainingSeconds < reconnecting.RemainingSeconds-1 {
+		t.Fatalf("round time ran during the pause: %d before, %d after", reconnecting.RemainingSeconds, rejoined.RemainingSeconds)
+	}
+	back := readMessage(t, bobConn, 2*time.Second)
+	if back.Type != "player.reconnected" || back.Paused || back.RemainingSeconds <= 0 {
+		t.Fatalf("expected player.reconnected with the round running, got %+v", back)
+	}
+}
+
+func TestRejoinableMatch_OnlyWhileTheRoleIsHeld(t *testing.T) {
+	roles := newFakeRoleResolver()
+	alice := uniqueUserID(t, "alice")
+	bob := uniqueUserID(t, "bob")
+	roles.assign("BACK", alice, "mission_control")
+	roles.assign("BACK", bob, "on_site")
+
+	h, server := newTestHubServer(t, roles)
+
+	aliceConn := dial(t, server)
+	bobConn := dial(t, server)
+	joinRoom(t, aliceConn, "BACK", alice)
+	joinRoom(t, bobConn, "BACK", bob)
+
+	if _, ok := h.RejoinableMatch(alice); ok {
+		t.Fatal("a connected player has nothing to rejoin")
+	}
+
+	_ = aliceConn.Close(websocket.StatusNormalClosure, "")
+	if msg := readMessage(t, bobConn, 2*time.Second); msg.Type != "player.reconnecting" {
+		t.Fatalf("expected player.reconnecting, got %s", msg.Type)
+	}
+	info, ok := h.RejoinableMatch(alice)
+	if !ok || info.Code != "BACK" || info.Role != "mission_control" || info.SecondsLeft <= 0 {
+		t.Fatalf("expected alice's round to be offered, got %+v (ok=%v)", info, ok)
+	}
+	if _, ok := h.RejoinableMatch(bob); ok {
+		t.Fatal("bob is still connected and must not be offered a rejoin")
+	}
+
+	// Back in the room: nothing left to offer.
+	joinRoom(t, dial(t, server), "BACK", alice)
+	if _, ok := h.RejoinableMatch(alice); ok {
+		t.Fatal("expected no rejoin offer after alice is back")
+	}
+}
+
+func TestRejoinableMatch_GoneAfterTheGracePeriod(t *testing.T) {
+	roles := newFakeRoleResolver()
+	alice := uniqueUserID(t, "alice")
+	bob := uniqueUserID(t, "bob")
+	roles.assign("LATE", alice, "mission_control")
+	roles.assign("LATE", bob, "on_site")
+
+	h, server := newTestHubServer(t, roles)
+
+	aliceConn := dial(t, server)
+	bobConn := dial(t, server)
+	joinRoom(t, aliceConn, "LATE", alice)
+	joinRoom(t, bobConn, "LATE", bob)
+
+	_ = aliceConn.Close(websocket.StatusNormalClosure, "")
+	_ = readMessage(t, bobConn, 2*time.Second) // player.reconnecting
+	if msg := readMessage(t, bobConn, 2*time.Second); msg.Type != "player.disconnected" {
+		t.Fatalf("expected player.disconnected after the grace period, got %s", msg.Type)
+	}
+	if _, ok := h.RejoinableMatch(alice); ok {
+		t.Fatal("expected no rejoin offer once the role was given up")
+	}
+}
+
+func TestGiveUp_ClosesTheMatchForBothPlayers(t *testing.T) {
+	roles := newFakeRoleResolver()
+	alice := uniqueUserID(t, "alice")
+	bob := uniqueUserID(t, "bob")
+	roles.assign("GONE", alice, "mission_control")
+	roles.assign("GONE", bob, "on_site")
+
+	h, server := newTestHubServer(t, roles)
+	var mu sync.Mutex
+	var saved []string
+	h.SaveMatch = func(code string, _, _ time.Time, endReason string, _ int) error {
+		mu.Lock()
+		defer mu.Unlock()
+		saved = append(saved, code+":"+endReason)
+		return nil
+	}
+
+	aliceConn := dial(t, server)
+	bobConn := dial(t, server)
+	joinRoom(t, aliceConn, "GONE", alice)
+	joinRoom(t, bobConn, "GONE", bob)
+
+	// Alice drops and does not come back in time.
+	_ = aliceConn.Close(websocket.StatusNormalClosure, "")
+	_ = readMessage(t, bobConn, 2*time.Second) // player.reconnecting
+	if msg := readMessage(t, bobConn, 2*time.Second); msg.Type != "player.disconnected" {
+		t.Fatalf("expected player.disconnected, got %s", msg.Type)
+	}
+
+	// Bob is sent back to the lobby, which closes his game connection too.
+	_ = bobConn.Close(websocket.StatusNormalClosure, "")
+	time.Sleep(100 * time.Millisecond)
+
+	if _, ok := h.RejoinableMatch(bob); ok {
+		t.Fatal("bob must not be able to rejoin a closed match alone")
+	}
+	if _, ok := h.RejoinableMatch(alice); ok {
+		t.Fatal("alice must not be offered the closed match either")
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(saved) != 1 || saved[0] != "GONE:"+db.EndTimeUp {
+		t.Fatalf("expected the match to be saved once as lost, got %v", saved)
 	}
 }
 

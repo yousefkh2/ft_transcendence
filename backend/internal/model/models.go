@@ -48,6 +48,11 @@ type ServerMessage struct {
 	Peers []string `json:"peers,omitempty"`
 	// FailedChecks is the round's wrong checks so far (room.joined), so a rejoining client can show the checks left.
 	FailedChecks int `json:"failedChecks,omitempty"`
+	// Paused is true while the round clock stands still because a player lost the connection
+	// (player.reconnecting, player.reconnected, room.joined).
+	Paused bool `json:"paused,omitempty"`
+	// ReconnectSeconds is how long the room still waits for the dropped player.
+	ReconnectSeconds int `json:"reconnectSeconds,omitempty"`
 }
 
 type LobbyPlayer struct {

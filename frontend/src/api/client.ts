@@ -31,7 +31,10 @@ interface RequestOptions {
 }
 
 export async function request<T>(path: string, { method = 'GET', body, auth = true }: RequestOptions = {}): Promise<T> {
-	const headers: Record<string, string> = {};
+	// Expected errors (wrong password, name taken, ...) come back as 200 with the real status in
+	// X-Error-Status, so Chrome does not print them as red console errors. See
+	// backend/internal/middleware/errors.go.
+	const headers: Record<string, string> = { 'X-Soft-Errors': '1' };
 	const token = auth ? getToken() : null;
 	if (token) headers.Authorization = `Bearer ${token}`;
 	// FormData (file uploads) sets its own multipart Content-Type with the boundary.
@@ -49,14 +52,15 @@ export async function request<T>(path: string, { method = 'GET', body, auth = tr
 		throw new ApiError(t('apiErrors.network'), 0);
 	}
 
-	if (!response.ok) {
+	const status = Number(response.headers.get('X-Error-Status')) || response.status;
+	if (status < 200 || status >= 300) {
 		// Only an authenticated request can mean "session no longer valid"; a failed login is also a 401.
-		if (response.status === 401 && token) {
+		if (status === 401 && token) {
 			await logout();
 		}
 		const data = await response.json().catch(() => null);
 		const serverMessage = typeof data?.message === 'string' ? data.message : '';
-		throw new ApiError(translateApiError(serverMessage), response.status, serverMessage);
+		throw new ApiError(translateApiError(serverMessage), status, serverMessage);
 	}
 
 	if (response.status === 204) {
