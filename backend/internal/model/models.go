@@ -46,6 +46,8 @@ type ServerMessage struct {
 	FromUser string `json:"fromUser,omitempty"`
 	// Peers lists the users already in the voice chat (voice.joined).
 	Peers []string `json:"peers,omitempty"`
+	// FailedChecks is the round's wrong checks so far (room.joined), so a rejoining client can show the checks left.
+	FailedChecks int `json:"failedChecks,omitempty"`
 }
 
 type LobbyPlayer struct {

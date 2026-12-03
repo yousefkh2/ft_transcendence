@@ -37,6 +37,7 @@ func (r *pooledRoleResolver) GetParticipantRole(ctx context.Context, code, userI
 
 type Player struct {
 	id      string
+	userID  string // set once the player joined a room
 	conn    *websocket.Conn
 	writeMu sync.Mutex
 }
@@ -51,11 +52,22 @@ type Room struct {
 	failedChecks        int
 	finished            bool        // result already saved to the match history
 	endTimer            *time.Timer // saves a lost round when time runs out
+	// leaveTimers holds the roles whose player dropped and may still come back (see leaveRoom).
+	leaveTimers map[string]*time.Timer
 }
 
 // roundGracePeriod gives the clients a little extra time: their own timer starts slightly
 // before the server's, and a check sent in the last second should still count.
 const roundGracePeriod = 5 * time.Second
+
+// DefaultReconnectGrace is how long a dropped player's role is kept for them before the partner is
+// told they left. pingInterval is how often connections are checked, so a dead one (Wi-Fi gone,
+// laptop closed) is noticed within about pingInterval + pingTimeout instead of never.
+const (
+	DefaultReconnectGrace = 30 * time.Second
+	pingInterval          = 15 * time.Second
+	pingTimeout           = 10 * time.Second
+)
 
 type LobbyWatcher struct {
 	id      string
@@ -85,6 +97,8 @@ type Hub struct {
 	chatClients map[string]map[*Player]struct{}
 	// SaveMatch stores a finished round in the match history. Tests replace it; nil saves nothing.
 	SaveMatch func(code string, startedAt, endedAt time.Time, endReason string, failedChecks int) error
+	// ReconnectGrace: see DefaultReconnectGrace. Tests shorten it.
+	ReconnectGrace time.Duration
 }
 
 func NewHub(pool *pgxpool.Pool) *Hub {
@@ -116,6 +130,7 @@ func NewHub(pool *pgxpool.Pool) *Hub {
 		SaveMatch: func(code string, startedAt, endedAt time.Time, endReason string, failedChecks int) error {
 			return db.FinishMatch(context.Background(), pool, code, startedAt, endedAt, endReason, failedChecks)
 		},
+		ReconnectGrace: DefaultReconnectGrace,
 	}
 }
 
@@ -131,6 +146,7 @@ func NewHubWithOrigins(origins []string, roles RoleResolver) *Hub {
 		voiceConnected: make(map[string]map[string]bool),
 		chatClients:    make(map[string]map[*Player]struct{}),
 		voiceRequired:  true,
+		ReconnectGrace: DefaultReconnectGrace,
 		isLobbyMember: func(ctx context.Context, code, userID string) (bool, error) {
 			_, _, err := roles.GetParticipantRole(ctx, code, userID)
 			if errors.Is(err, db.ErrNotInLobby) {
@@ -171,6 +187,10 @@ func (h *Hub) handleWebSocket(c echo.Context, lobbyOnly bool) error {
 	log.Printf("websocket client connected: %s", playerID)
 
 	ctx := context.Background()
+
+	pingCtx, stopPing := context.WithCancel(ctx)
+	defer stopPing()
+	go keepAlive(pingCtx, conn)
 
 	joinedRoom := ""
 	joinedRole := ""
@@ -571,7 +591,10 @@ func (h *Hub) handleRoomJoin(
 		h.rooms[roomCode] = room
 	}
 
-	if room.players[role] != nil {
+	// The same user joining again (a reconnect, or a new tab) takes over the role. Their old
+	// connection may be dead without the server knowing yet, so it must not block the rejoin.
+	old := room.players[role]
+	if old != nil && old.userID != userID {
 		h.mu.Unlock()
 
 		_ = wsjson.Write(ctx, conn, model.ServerMessage{
@@ -581,7 +604,21 @@ func (h *Hub) handleRoomJoin(
 		return
 	}
 
+	reconnected := false
+	if timer := room.leaveTimers[role]; timer != nil {
+		timer.Stop()
+		delete(room.leaveTimers, role)
+		reconnected = true
+	}
+
+	player.userID = userID
 	room.players[role] = player
+	var partner *Player
+	for otherRole, other := range room.players {
+		if otherRole != role {
+			partner = other
+		}
+	}
 
 	if len(room.players) == 2 && room.roundDeadline.IsZero() {
 		room.roundDeadline = time.Now().Add(game.RoundDuration)
@@ -598,8 +635,23 @@ func (h *Hub) handleRoomJoin(
 	completedObjectives := game.CompletedObjectiveIDs(room.completedObjectives)
 	objectPositions := game.CopyObjectPositions(room.objectPositions)
 	remaining := game.RemainingSeconds(room.roundDeadline)
+	failedChecks := room.failedChecks
 
 	h.mu.Unlock()
+
+	if old != nil {
+		// Its read loop ends and leaveRoom ignores it, because the role now has a different player.
+		old.conn.CloseNow()
+	}
+	if reconnected && partner != nil {
+		if err := partner.send(context.Background(), model.ServerMessage{
+			Type:     "player.reconnected",
+			RoomCode: room.code,
+			Message:  "Your partner is back",
+		}); err != nil {
+			log.Printf("reconnect notification failed for player %s: %v", partner.id, err)
+		}
+	}
 
 	log.Printf("player %s joined room %s as %s (%d/2)", player.id, room.code, role, playerCount)
 
@@ -612,6 +664,7 @@ func (h *Hub) handleRoomJoin(
 		ObjectPositions:     objectPositions,
 		Message:             "room joined",
 		RemainingSeconds:    remaining,
+		FailedChecks:        failedChecks,
 	}); err != nil {
 		log.Printf("websocket response failed: %v", err)
 	}
@@ -952,6 +1005,8 @@ func (h *Hub) finishRoom(room *Room, endReason string) {
 	log.Printf("saved match for room %s (%s)", room.code, endReason)
 }
 
+// leaveRoom frees the role but keeps it for the player for ReconnectGrace: the partner first gets
+// player.reconnecting, and only player.disconnected if nobody came back in time (giveUpOnPlayer).
 func (h *Hub) leaveRoom(roomCode string, role string, playerID string) {
 	if roomCode == "" || role == "" {
 		return
@@ -971,29 +1026,77 @@ func (h *Hub) leaveRoom(roomCode string, role string, playerID string) {
 	}
 
 	delete(room.players, role)
+	if room.leaveTimers == nil {
+		room.leaveTimers = make(map[string]*time.Timer)
+	}
+	room.leaveTimers[role] = time.AfterFunc(h.ReconnectGrace, func() { h.giveUpOnPlayer(room, role) })
+	remainingPlayers := playersOf(room)
+	h.mu.Unlock()
 
-	if len(room.players) == 0 {
-		delete(h.rooms, roomCode)
+	log.Printf("player %s dropped from room %s as %s, waiting %s for a reconnect", playerID, roomCode, role, h.ReconnectGrace)
+	h.notifyPlayers(remainingPlayers, model.ServerMessage{
+		Type:     "player.reconnecting",
+		RoomCode: roomCode,
+		Message:  "Your partner lost the connection",
+	})
+}
+
+// giveUpOnPlayer runs when a dropped player did not come back within ReconnectGrace.
+func (h *Hub) giveUpOnPlayer(room *Room, role string) {
+	h.mu.Lock()
+	if room.leaveTimers[role] == nil { // came back just before the timer fired
 		h.mu.Unlock()
-		log.Printf("room deleted after final player left: %s", roomCode)
 		return
 	}
-
-	remainingPlayers := make([]*Player, 0, len(room.players))
-	for _, remainingPlayer := range room.players {
-		remainingPlayers = append(remainingPlayers, remainingPlayer)
+	delete(room.leaveTimers, role)
+	remainingPlayers := playersOf(room)
+	if len(room.players) == 0 && len(room.leaveTimers) == 0 && h.rooms[room.code] == room {
+		delete(h.rooms, room.code)
+		log.Printf("room deleted after final player left: %s", room.code)
 	}
 	h.mu.Unlock()
 
-	log.Printf("player %s left room %s as %s", playerID, roomCode, role)
-	disconnectMessage := model.ServerMessage{
+	h.notifyPlayers(remainingPlayers, model.ServerMessage{
 		Type:     "player.disconnected",
-		RoomCode: roomCode,
+		RoomCode: room.code,
 		Message:  "A player left the game",
+	})
+}
+
+// playersOf lists the connected players of a room. The caller holds h.mu.
+func playersOf(room *Room) []*Player {
+	players := make([]*Player, 0, len(room.players))
+	for _, p := range room.players {
+		players = append(players, p)
 	}
-	for _, remainingPlayer := range remainingPlayers {
-		if err := remainingPlayer.send(context.Background(), disconnectMessage); err != nil {
-			log.Printf("game disconnect notification failed for player %s: %v", remainingPlayer.id, err)
+	return players
+}
+
+func (h *Hub) notifyPlayers(players []*Player, message model.ServerMessage) {
+	for _, p := range players {
+		if err := p.send(context.Background(), message); err != nil {
+			log.Printf("%s notification failed for player %s: %v", message.Type, p.id, err)
+		}
+	}
+}
+
+// keepAlive pings the connection and closes it when the other side stops answering, so the read
+// loop ends and the usual leave handling runs.
+func keepAlive(ctx context.Context, conn *websocket.Conn) {
+	ticker := time.NewTicker(pingInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			pingCtx, cancel := context.WithTimeout(ctx, pingTimeout)
+			err := conn.Ping(pingCtx)
+			cancel()
+			if err != nil {
+				conn.CloseNow()
+				return
+			}
 		}
 	}
 }

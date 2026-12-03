@@ -87,5 +87,7 @@ _PRE_WAITING_OTHER_,Ready - waiting for the other player,Listo - esperando al ot
 _PRE_NOT_READY_,Not ready,No listo,Niegotowy,Hazır değil,Nicht bereit
 _PRE_PLAYER_LEFT_,A player left the lobby,Un jugador salió de la sala,Gracz opuścił lobby,Bir oyuncu lobiden ayrıldı,Ein Spieler hat die Lobby verlassen
 _GAME_PLAYER_LEFT_,Your partner left the game,Tu compañero salió de la partida,Twój partner opuścił grę,Partnerin oyundan ayrıldı,Dein Partner hat das Spiel verlassen
+_GAME_RECONNECTING_,Connection lost. Reconnecting...,Conexión perdida. Reconectando...,Utracono połączenie. Łączenie ponownie...,Bağlantı koptu. Yeniden bağlanılıyor...,Verbindung verloren. Verbinde neu...
+_GAME_PARTNER_RECONNECTING_,Your partner lost the connection. Waiting for them...,Tu compañero perdió la conexión. Esperándolo...,Twój partner utracił połączenie. Czekamy na niego...,Partnerinin bağlantısı koptu. Bekleniyor...,Dein Partner hat die Verbindung verloren. Warte auf ihn...
 _GAME_CHECK_,Check,Comprobar,Sprawdź,Kontrol et,Prüfen
 _GAME_LEAVE_,Leave,Salir,Wyjdź,Ayrıl,Verlassen

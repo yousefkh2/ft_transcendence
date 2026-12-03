@@ -59,6 +59,7 @@ func newTestServer(t *testing.T, roles hub.RoleResolver) *httptest.Server {
 	t.Helper()
 
 	h := hub.NewHubWithOrigins([]string{"*"}, roles)
+	h.ReconnectGrace = testReconnectGrace
 
 	e := echo.New()
 	e.GET("/ws", h.HandleWebSocket)
@@ -67,6 +68,21 @@ func newTestServer(t *testing.T, roles hub.RoleResolver) *httptest.Server {
 	t.Cleanup(server.Close)
 
 	return server
+}
+
+// testReconnectGrace keeps the disconnect tests fast; a rejoin in a test takes a few milliseconds.
+const testReconnectGrace = 300 * time.Millisecond
+
+// readMessage reads the next server message, or fails the test after timeout.
+func readMessage(t *testing.T, conn *websocket.Conn, timeout time.Duration) model.ServerMessage {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	var message model.ServerMessage
+	if err := wsjson.Read(ctx, conn, &message); err != nil {
+		t.Fatalf("read failed: %v", err)
+	}
+	return message
 }
 
 func dial(t *testing.T, server *httptest.Server) *websocket.Conn {
@@ -196,7 +212,9 @@ func TestRoomJoin_DistinctPlayerIDs(t *testing.T) {
 func TestRoomJoin_SameRoleTwiceGetsError(t *testing.T) {
 	roles := newFakeRoleResolver()
 	alice := uniqueUserID(t, "alice")
+	mallory := uniqueUserID(t, "mallory")
 	roles.assign("ABCD", alice, "mission_control")
+	roles.assign("ABCD", mallory, "mission_control")
 
 	server := newTestServer(t, roles)
 	conn := dial(t, server)
@@ -207,9 +225,32 @@ func TestRoomJoin_SameRoleTwiceGetsError(t *testing.T) {
 	}
 
 	conn2 := dial(t, server)
-	second := joinRoom(t, conn2, "ABCD", alice)
+	second := joinRoom(t, conn2, "ABCD", mallory)
 	if second.Type != "error" {
-		t.Fatalf("expected error when the same role tries to connect twice, got %s", second.Type)
+		t.Fatalf("expected error when another user takes a connected role, got %s", second.Type)
+	}
+}
+
+// A reconnect can arrive before the server noticed the old connection died: the same user wins.
+func TestRoomJoin_SameUserTakesOverRole(t *testing.T) {
+	roles := newFakeRoleResolver()
+	alice := uniqueUserID(t, "alice")
+	roles.assign("ABCD", alice, "mission_control")
+
+	server := newTestServer(t, roles)
+	oldConn := dial(t, server)
+	joinRoom(t, oldConn, "ABCD", alice)
+
+	newConn := dial(t, server)
+	if second := joinRoom(t, newConn, "ABCD", alice); second.Type != "room.joined" {
+		t.Fatalf("expected room.joined for the same user, got %s (%s)", second.Type, second.Message)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var message model.ServerMessage
+	if err := wsjson.Read(ctx, oldConn, &message); err == nil {
+		t.Fatalf("expected the old connection to be closed, got %s", message.Type)
 	}
 }
 
@@ -284,17 +325,55 @@ func TestRoomLeave_NotifiesRemainingPlayer(t *testing.T) {
 		t.Fatalf("close alice connection failed: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	var response model.ServerMessage
-	if err := wsjson.Read(ctx, bobConn, &response); err != nil {
-		t.Fatalf("read disconnect notification failed: %v", err)
+	if first := readMessage(t, bobConn, 2*time.Second); first.Type != "player.reconnecting" {
+		t.Fatalf("expected player.reconnecting first, got %s", first.Type)
 	}
+	response := readMessage(t, bobConn, 2*time.Second)
 	if response.Type != "player.disconnected" {
-		t.Fatalf("expected player.disconnected, got %s", response.Type)
+		t.Fatalf("expected player.disconnected after the grace period, got %s", response.Type)
 	}
 	if response.Message != "A player left the game" {
 		t.Fatalf("expected leave message, got %q", response.Message)
+	}
+}
+
+func TestRoomJoin_ReconnectWithinGraceKeepsRound(t *testing.T) {
+	roles := newFakeRoleResolver()
+	alice := uniqueUserID(t, "alice")
+	bob := uniqueUserID(t, "bob")
+	roles.assign("ABCD", alice, "mission_control")
+	roles.assign("ABCD", bob, "on_site")
+
+	server := newTestServer(t, roles)
+	aliceConn := dial(t, server)
+	bobConn := dial(t, server)
+	joinRoom(t, aliceConn, "ABCD", alice)
+	joinRoom(t, bobConn, "ABCD", bob)
+	// One wrong check, so the rejoin has round state to restore.
+	sendCheck(t, aliceConn, `{"solved":false,"correct":2}`)
+	if relayed := readMessage(t, bobConn, 2*time.Second); relayed.Type != "game.check_result" {
+		t.Fatalf("expected relayed check, got %s", relayed.Type)
+	}
+
+	_ = aliceConn.Close(websocket.StatusNormalClosure, "")
+	if msg := readMessage(t, bobConn, 2*time.Second); msg.Type != "player.reconnecting" {
+		t.Fatalf("expected player.reconnecting, got %s", msg.Type)
+	}
+
+	rejoined := joinRoom(t, dial(t, server), "ABCD", alice)
+	if rejoined.Type != "room.joined" || rejoined.FailedChecks != 1 || rejoined.RemainingSeconds <= 0 {
+		t.Fatalf("expected room.joined with the round state, got %+v", rejoined)
+	}
+	if msg := readMessage(t, bobConn, 2*time.Second); msg.Type != "player.reconnected" {
+		t.Fatalf("expected player.reconnected, got %s", msg.Type)
+	}
+
+	// The grace timer was cancelled: no late player.disconnected.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*testReconnectGrace)
+	defer cancel()
+	var late model.ServerMessage
+	if err := wsjson.Read(ctx, bobConn, &late); err == nil {
+		t.Fatalf("expected no more messages, got %s", late.Type)
 	}
 }
 
