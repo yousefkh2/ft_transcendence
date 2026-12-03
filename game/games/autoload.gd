@@ -34,6 +34,8 @@ var selected_locale: String = "ENGLISH"
 var lobby_locale: String = "en"
 var player_role: int = 0
 var lobby_message: String = ""
+# Set by the lobby's "Back to your game" button until the game room answers (livingroom_game.gd).
+var rejoining := false
 
 # The player's level for the profile box, like "Level 5". Same wording as the website in every language.
 # The backend computes the level from the XP (backend/internal/game/level.go).
