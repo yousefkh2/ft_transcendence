@@ -6,6 +6,7 @@ _LIVINGROOM_TEXT4_,TABLE IS THE LAST,LA MESA ES LA ÚLTIMA,STÓŁ JEST OSTATNI,M
 _LIVINGROOM_INSTRUCTIONS_,YOUR INSTRUCTIONS,TUS INSTRUCCIONES,TWOJE INSTRUKCJE,TALİMATLARIN,DEINE ANWEISUNGEN
 ,,,,,
 _LOBBY_CREATE_LOBBY_,Create lobby,Crear sala,Utwórz lobby,Lobi oluştur,Lobby erstellen
+_LOBBY_REJOIN_,Back to your game ({seconds}s),Volver a tu partida ({seconds}s),Wróć do gry ({seconds}s),Oyununa dön ({seconds} sn),Zurück zu deinem Spiel ({seconds}s)
 _LOBBY_JOIN_,Join,Unirse,Dołącz,Katıl,Beitreten
 _LOBBY_LOGIN_FAILED_,Login Failed,Error de inicio de sesión,Logowanie nie powiodło się,Giriş başarısız,Anmeldung fehlgeschlagen
 _LOBBY_PLEASE_ENTER_CODE_,Please enter a lobby code,Introduce un código de sala,Wprowadź kod lobby,Lütfen bir lobi kodu girin,Bitte gib einen Lobby Code ein
@@ -87,7 +88,9 @@ _PRE_WAITING_OTHER_,Ready - waiting for the other player,Listo - esperando al ot
 _PRE_NOT_READY_,Not ready,No listo,Niegotowy,Hazır değil,Nicht bereit
 _PRE_PLAYER_LEFT_,A player left the lobby,Un jugador salió de la sala,Gracz opuścił lobby,Bir oyuncu lobiden ayrıldı,Ein Spieler hat die Lobby verlassen
 _GAME_PLAYER_LEFT_,Your partner left the game,Tu compañero salió de la partida,Twój partner opuścił grę,Partnerin oyundan ayrıldı,Dein Partner hat das Spiel verlassen
-_GAME_RECONNECTING_,Connection lost. Reconnecting...,Conexión perdida. Reconectando...,Utracono połączenie. Łączenie ponownie...,Bağlantı koptu. Yeniden bağlanılıyor...,Verbindung verloren. Verbinde neu...
-_GAME_PARTNER_RECONNECTING_,Your partner lost the connection. Waiting for them...,Tu compañero perdió la conexión. Esperándolo...,Twój partner utracił połączenie. Czekamy na niego...,Partnerinin bağlantısı koptu. Bekleniyor...,Dein Partner hat die Verbindung verloren. Warte auf ihn...
+_GAME_RECONNECTING_,Connection lost. Reconnecting... {seconds}s,Conexión perdida. Reconectando... {seconds}s,Utracono połączenie. Łączenie ponownie... {seconds}s,Bağlantı koptu. Yeniden bağlanılıyor... {seconds} sn,Verbindung verloren. Verbinde neu... {seconds}s
+_GAME_PARTNER_RECONNECTING_,Your partner lost the connection. Timer paused. Waiting {seconds}s...,Tu compañero perdió la conexión. Tiempo en pausa. Esperando {seconds}s...,Twój partner utracił połączenie. Czas wstrzymany. Czekamy {seconds}s...,Partnerinin bağlantısı koptu. Süre durduruldu. {seconds} sn bekleniyor...,Dein Partner hat die Verbindung verloren. Zeit angehalten. Warte {seconds}s...
+_GAME_RECONNECT_,Reconnect,Reconectar,Połącz ponownie,Yeniden bağlan,Neu verbinden
+_GAME_RECONNECT_FAILED_,Could not reconnect in time,No se pudo reconectar a tiempo,Nie udało się połączyć na czas,Zamanında yeniden bağlanılamadı,Verbindung konnte nicht rechtzeitig wiederhergestellt werden
 _GAME_CHECK_,Check,Comprobar,Sprawdź,Kontrol et,Prüfen
 _GAME_LEAVE_,Leave,Salir,Wyjdź,Ayrıl,Verlassen

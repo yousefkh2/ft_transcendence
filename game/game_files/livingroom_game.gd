@@ -23,6 +23,9 @@ const TOAST_SECONDS := 2.5
 # Reconnect attempts wait 1, 2, 4, ... seconds, at most this long. The server keeps our role
 # for 30 seconds (hub.DefaultReconnectGrace), so several attempts fit in.
 const MAX_RECONNECT_DELAY := 8.0
+# How long a dropped player has to get back into the round (hub.DefaultReconnectGrace). The round
+# clock stands still meanwhile, on the server and on both screens.
+const RECONNECT_GRACE_SECONDS := 30.0
 
 @onready var game_timer: Timer = $GameTimer
 @onready var timer_label: Label = $TimerLabel
@@ -39,6 +42,13 @@ var reconnect_delay := 1.0
 var reconnect_wait := 0.0
 # Lasting message under the timer ("Reconnecting..."); the toast fades out by itself.
 var status_label: Label
+# Set while the partner is away: the round is paused until they are back.
+var waiting_for_partner := false
+# Seconds left to get back into the round (our own drop or the partner's), counting down.
+var reconnect_seconds_left := 0.0
+var shown_reconnect_seconds := -1
+# Shown while our own connection is down: tries again right away instead of waiting.
+var reconnect_button: Button
 
 # Which side of the game this scene is; the scene's nodes tell us.
 var is_on_site := false
@@ -111,6 +121,9 @@ func _current_layout() -> Array:
 func _on_check_button_pressed() -> void:
 	if end_screen or attempts_left <= 0:
 		return
+	# Paused round: the check would not reach the partner (or the server) anyway.
+	if connection_lost or waiting_for_partner:
+		return
 	if partner_layout.is_empty():
 		_send_game_message("game.layout_request")
 		_show_toast(tr("_GAME_CHECK_WAITING_"))
@@ -145,6 +158,7 @@ func _show_check_result(solved: bool, correct: int, attempts: int) -> void:
 # --- Networking --------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_tick_reconnect_countdown(delta)
 	game_socket.poll()
 	var state := game_socket.get_ready_state()
 	if state == WebSocketPeer.STATE_CLOSED:
@@ -167,7 +181,14 @@ func _handle_server_message(response: Dictionary) -> void:
 		payload = {}
 	match response.get("type", ""):
 		"room.joined":
+			GameState.rejoining = false
 			_restore_round(response)
+		"error":
+			# Coming back from the lobby but the round is gone (the role was given away just now).
+			if GameState.rejoining:
+				GameState.rejoining = false
+				GameState.lobby_message = tr("_GAME_RECONNECT_FAILED_")
+				_return_to_main_lobby()
 			if is_on_site:
 				_send_layout()
 			else:
@@ -183,10 +204,9 @@ func _handle_server_message(response: Dictionary) -> void:
 			if is_on_site and not end_screen:
 				_show_check_result(bool(payload.get("solved", false)), int(payload.get("correct", 0)), int(payload.get("attemptsLeft", attempts_left)))
 		"player.reconnecting":
-			if not end_screen:
-				_set_status(tr("_GAME_PARTNER_RECONNECTING_"))
+			_pause_for_partner(response)
 		"player.reconnected":
-			_set_status("")
+			_resume_round(response)
 		"player.disconnected":
 			# Once the round is over (time's up or solved) let each player
 			# leave the end screen on their own instead of pulling both out.
@@ -204,12 +224,29 @@ func _retry_connection(delta: float) -> void:
 		connection_lost = true
 		reconnect_delay = 1.0
 		reconnect_wait = reconnect_delay
-		_set_status(tr("_GAME_RECONNECTING_"))
+		# Our partner's screen and the server pause the round too.
+		game_timer.stop()
+		reconnect_seconds_left = RECONNECT_GRACE_SECONDS
+		shown_reconnect_seconds = -1
+		_show_reconnect_button(true)
 	reconnect_wait -= delta
 	if reconnect_wait > 0.0:
 		return
 	reconnect_delay = minf(reconnect_delay * 2.0, MAX_RECONNECT_DELAY)
 	reconnect_wait = reconnect_delay
+	_open_new_connection()
+
+## The Reconnect button: try again now instead of waiting for the next automatic attempt.
+func _on_reconnect_pressed() -> void:
+	if not connection_lost or end_screen or returning_to_lobby:
+		return
+	reconnect_delay = 1.0
+	reconnect_wait = reconnect_delay
+	_open_new_connection()
+
+func _open_new_connection() -> void:
+	if game_socket.get_ready_state() != WebSocketPeer.STATE_CLOSED:
+		game_socket.close()
 	game_socket = WebSocketPeer.new()
 	game_room_join_sent = false
 	var error := game_socket.connect_to_url(GameState.ws_url("/ws"))
@@ -221,13 +258,63 @@ func _retry_connection(delta: float) -> void:
 func _restore_round(response: Dictionary) -> void:
 	if connection_lost:
 		connection_lost = false
+		_show_reconnect_button(false)
 		_set_status("")
+	attempts_left = MAX_ATTEMPTS - int(response.get("failedChecks", 0))
+	_update_attempts_label()
+	if bool(response.get("paused", false)):
+		# We are back, but the partner is still away: the round stays paused.
+		_pause_for_partner(response)
+	else:
+		_resume_round(response)
+
+# --- Pause while someone is away ----------------------------------------------
+
+## The partner lost the connection: stop the clock at the server's time and count down
+## the seconds they have to come back.
+func _pause_for_partner(response: Dictionary) -> void:
+	if end_screen:
+		return
+	waiting_for_partner = true
+	game_timer.stop()
+	_sync_remaining_seconds(response)
+	reconnect_seconds_left = float(response.get("reconnectSeconds", RECONNECT_GRACE_SECONDS))
+	shown_reconnect_seconds = -1
+	_tick_reconnect_countdown(0.0)
+
+## Everyone is back: continue the clock from the server's time.
+func _resume_round(response: Dictionary) -> void:
+	waiting_for_partner = false
+	_sync_remaining_seconds(response)
+	if connection_lost or end_screen:
+		return
+	_set_status("")
+	if game_timer.is_stopped():
+		game_timer.start()
+
+func _sync_remaining_seconds(response: Dictionary) -> void:
 	var server_seconds := int(response.get("remainingSeconds", 0))
 	if server_seconds > 0:
 		remaining_seconds = server_seconds
 		_update_timer_label()
-	attempts_left = MAX_ATTEMPTS - int(response.get("failedChecks", 0))
-	_update_attempts_label()
+
+## Counts down the reconnect wait and shows it in the status line. When our own time is up the
+## server has given our role away, so we go back to the lobby. For the partner the server decides
+## (player.disconnected), so their countdown just stops at 0.
+func _tick_reconnect_countdown(delta: float) -> void:
+	if end_screen or returning_to_lobby or not (connection_lost or waiting_for_partner):
+		return
+	reconnect_seconds_left = maxf(reconnect_seconds_left - delta, 0.0)
+	if connection_lost and reconnect_seconds_left <= 0.0:
+		GameState.lobby_message = tr("_GAME_RECONNECT_FAILED_")
+		_return_to_main_lobby()
+		return
+	var seconds := ceili(reconnect_seconds_left)
+	if seconds == shown_reconnect_seconds:
+		return
+	shown_reconnect_seconds = seconds
+	var key := "_GAME_RECONNECTING_" if connection_lost else "_GAME_PARTNER_RECONNECTING_"
+	_set_status(tr(key).format({"seconds": seconds}))
 
 func _join_game_room() -> void:
 	game_socket.send_text(JSON.stringify({
@@ -303,6 +390,36 @@ func _set_status(text: String) -> void:
 	status_label.visible = text != ""
 	status_label.reset_size()
 	status_label.position = Vector2((size.x - status_label.size.x) / 2.0, 140)
+	_place_reconnect_button()
+
+## The Reconnect button under the status line, only while our own connection is down.
+func _show_reconnect_button(visible_now: bool) -> void:
+	if not reconnect_button:
+		reconnect_button = Button.new()
+		reconnect_button.text = tr("_GAME_RECONNECT_")
+		reconnect_button.custom_minimum_size = Vector2(360, 72)
+		reconnect_button.add_theme_font_override("font", GAME_FONT)
+		reconnect_button.add_theme_font_size_override("font_size", 44)
+		reconnect_button.add_theme_color_override("font_color", Color(0, 0, 0, 1))
+		reconnect_button.add_theme_color_override("font_hover_color", Color(0, 0, 0, 1))
+		reconnect_button.add_theme_color_override("font_pressed_color", Color(0, 0, 0, 1))
+		reconnect_button.add_theme_stylebox_override("normal", _make_box(ACCENT_YELLOW, 16, 5, 0))
+		reconnect_button.add_theme_stylebox_override("hover", _make_box(Color(0.9079417, 0.9079417, 0.90794164, 1), 16, 5, 0))
+		reconnect_button.add_theme_stylebox_override("pressed", _make_box(Color(0.79836667, 0.79836625, 0.7983663, 1), 16, 5, 0))
+		reconnect_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		reconnect_button.pressed.connect(_on_reconnect_pressed)
+		add_child(reconnect_button)
+	reconnect_button.visible = visible_now
+	_place_reconnect_button()
+
+func _place_reconnect_button() -> void:
+	if not reconnect_button:
+		return
+	reconnect_button.reset_size()
+	var top := 140.0
+	if status_label and status_label.visible:
+		top = status_label.position.y + status_label.size.y + 16.0
+	reconnect_button.position = Vector2((size.x - reconnect_button.size.x) / 2.0, top)
 
 func _make_label(font_size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -334,6 +451,9 @@ func _show_end_screen(title_text: String, subtitle_text: String, title_color: Co
 	leave_button.disabled = true
 	if toast:
 		toast.hide()
+	_set_status("")
+	if reconnect_button:
+		reconnect_button.hide()
 
 	# Full-screen dimmer that also blocks clicks/drags on the game underneath.
 	end_screen = Control.new()
