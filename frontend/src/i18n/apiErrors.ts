@@ -5,6 +5,8 @@ import type { MessageKey } from './types';
 const KNOWN: Record<string, MessageKey> = {
 	'invalid credentials': 'apiErrors.invalidCredentials',
 	'incorrect password': 'apiErrors.incorrectPassword',
+	'invalid two-factor code': 'apiErrors.twoFactorInvalid',
+	'too many attempts': 'apiErrors.tooManyAttempts',
 	'username already taken': 'apiErrors.usernameTaken',
 	'email already registered': 'apiErrors.emailTaken',
 	'user already exists': 'apiErrors.userExists',

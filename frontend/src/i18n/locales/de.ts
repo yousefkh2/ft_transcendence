@@ -96,6 +96,7 @@ const de: Messages = {
 		},
 	},
 	auth: {
+		twoFactorCode: 'Code aus deiner Authenticator-App',
 		loginTitle: 'Willkommen zurück',
 		loginSubtitle: 'Melde dich an und bleib am Ball.',
 		registerTitle: 'Konto erstellen',
@@ -134,6 +135,8 @@ const de: Messages = {
 		passwordsDontMatch: 'Die Passwörter stimmen nicht überein.',
 	},
 	apiErrors: {
+		twoFactorInvalid: 'Falscher Code. Versuch es noch einmal.',
+		tooManyAttempts: 'Zu viele falsche Codes. Warte 15 Minuten und versuch es dann noch einmal.',
 		chatFriendsOnly: 'Du kannst nur mit deinen Freunden chatten.',
 		chatTooLong: 'Eine Nachricht darf höchstens 1000 Zeichen lang sein.',
 		invalidCredentials: 'E-Mail oder Passwort ist falsch.',
@@ -358,6 +361,19 @@ const de: Messages = {
 		repeatPassword: 'Neues Passwort wiederholen',
 		passwordChanged: 'Dein Passwort wurde geändert.',
 		passwordError: 'Dein Passwort konnte gerade nicht geändert werden.',
+	},
+	twoFactor: {
+		title: 'Zwei-Faktor-Anmeldung',
+		textOff: 'Schütze dein Konto zusätzlich zum Passwort mit einem Code aus einer Authenticator-App (z. B. Google Authenticator oder Aegis).',
+		textOn: 'Aktiv. Beim Anmelden brauchst du einen Code aus deiner Authenticator-App.',
+		start: 'Einrichten',
+		secretHelp: 'Scanne diesen QR-Code mit deiner Authenticator-App oder gib den Schlüssel unten von Hand ein. Trag dann den angezeigten Code ein:',
+		qrAlt: 'QR-Code für deine Authenticator-App',
+		codeLabel: '6-stelliger Code',
+		enable: 'Aktivieren',
+		disable: 'Deaktivieren',
+		saving: 'Speichern...',
+		error: 'Das hat gerade nicht geklappt.',
 	},
 	deleteAccount: {
 		title: 'Konto löschen',
