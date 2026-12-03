@@ -104,6 +104,10 @@ type Hub struct {
 	chatClients map[string]map[*Player]struct{}
 	// SaveMatch stores a finished round in the match history. Tests replace it; nil saves nothing.
 	SaveMatch func(code string, startedAt, endedAt time.Time, endReason string, failedChecks int) error
+	// AbandonMatch deletes a lobby whose round never began. Tests replace it; nil does nothing.
+	AbandonMatch func(code string) error
+	// ReconnectGrace: see DefaultReconnectGrace. Tests shorten it.
+	ReconnectGrace time.Duration
 }
 
 // defaultGameJoinTimeout is long enough for a slow computer to load the game scene.
@@ -140,21 +144,28 @@ func NewHub(pool *pgxpool.Pool) *Hub {
 		SaveMatch: func(code string, startedAt, endedAt time.Time, endReason string, failedChecks int) error {
 			return db.FinishMatch(context.Background(), pool, code, startedAt, endedAt, endReason, failedChecks)
 		},
+		AbandonMatch: func(code string) error {
+			return db.AbandonLobby(context.Background(), pool, code)
+		},
+		ReconnectGrace: DefaultReconnectGrace,
 	}
 }
 
 func NewHubWithOrigins(origins []string, roles RoleResolver) *Hub {
 	return &Hub{
-		rooms:          make(map[string]*Room),
-		allowedOrigins: origins,
-		roles:          roles,
-		lobbyWatchers:  make(map[string]map[string]*LobbyWatcher),
-		lobbyReady:     make(map[string]map[string]bool),
-		lobbyStarting:  make(map[string]bool),
-		voicePeers:     make(map[string]map[string]*Player),
-		voiceConnected: make(map[string]map[string]bool),
-		chatClients:    make(map[string]map[*Player]struct{}),
-		voiceRequired:  true,
+		rooms:           make(map[string]*Room),
+		allowedOrigins:  origins,
+		roles:           roles,
+		lobbyWatchers:   make(map[string]map[string]*LobbyWatcher),
+		lobbyReady:      make(map[string]map[string]bool),
+		lobbyStarting:   make(map[string]bool),
+		lobbyStarted:    make(map[string]bool),
+		gameJoinTimeout: defaultGameJoinTimeout,
+		voicePeers:      make(map[string]map[string]*Player),
+		voiceConnected:  make(map[string]map[string]bool),
+		chatClients:     make(map[string]map[*Player]struct{}),
+		voiceRequired:   true,
+		ReconnectGrace:  DefaultReconnectGrace,
 		isLobbyMember: func(ctx context.Context, code, userID string) (bool, error) {
 			_, _, err := roles.GetParticipantRole(ctx, code, userID)
 			if errors.Is(err, db.ErrNotInLobby) {
