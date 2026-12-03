@@ -54,6 +54,19 @@ type Room struct {
 	endTimer            *time.Timer // saves a lost round when time runs out
 	// leaveTimers holds the roles whose player dropped and may still come back (see leaveRoom).
 	leaveTimers map[string]*time.Timer
+	// away lists who dropped from which role and until when they may come back (same keys as
+	// leaveTimers). It lets the lobby offer a way back into the round (RejoinableMatch).
+	away map[string]awaySeat
+	// While a player is away the round clock stands still: pausedAt is when it stopped (zero while
+	// it runs) and pausedLeft the round time that was left then. See pauseRoundLocked.
+	pausedAt   time.Time
+	pausedLeft time.Duration
+}
+
+// awaySeat is a role whose player dropped and may still come back.
+type awaySeat struct {
+	userID string
+	until  time.Time
 }
 
 // roundGracePeriod gives the clients a little extra time: their own timer starts slightly
@@ -624,6 +637,8 @@ func (h *Hub) handleRoomJoin(
 			msg = "you have not joined this lobby via the API"
 		case errors.Is(err, db.ErrLobbyNotStarted):
 			msg = "lobby is not full yet"
+		case errors.Is(err, db.ErrLobbyFinished):
+			msg = "this match is already over"
 		}
 		_ = wsjson.Write(ctx, conn, model.ServerMessage{
 			Type:    "error",
@@ -669,7 +684,12 @@ func (h *Hub) handleRoomJoin(
 	if timer := room.leaveTimers[role]; timer != nil {
 		timer.Stop()
 		delete(room.leaveTimers, role)
+		delete(room.away, role)
 		reconnected = true
+	}
+	// Everyone is back: the round clock runs again from where it stopped.
+	if reconnected && len(room.leaveTimers) == 0 {
+		h.resumeRoundLocked(room)
 	}
 
 	player.userID = userID
@@ -695,7 +715,9 @@ func (h *Hub) handleRoomJoin(
 
 	completedObjectives := game.CompletedObjectiveIDs(room.completedObjectives)
 	objectPositions := game.CopyObjectPositions(room.objectPositions)
-	remaining := game.RemainingSeconds(room.roundDeadline)
+	remaining := roomRemainingSeconds(room)
+	paused := !room.pausedAt.IsZero()
+	waitSeconds := reconnectSecondsLeft(room)
 	failedChecks := room.failedChecks
 
 	h.mu.Unlock()
@@ -706,9 +728,11 @@ func (h *Hub) handleRoomJoin(
 	}
 	if reconnected && partner != nil {
 		if err := partner.send(context.Background(), model.ServerMessage{
-			Type:     "player.reconnected",
-			RoomCode: room.code,
-			Message:  "Your partner is back",
+			Type:             "player.reconnected",
+			RoomCode:         room.code,
+			Message:          "Your partner is back",
+			RemainingSeconds: remaining,
+			Paused:           paused,
 		}); err != nil {
 			log.Printf("reconnect notification failed for player %s: %v", partner.id, err)
 		}
@@ -726,6 +750,8 @@ func (h *Hub) handleRoomJoin(
 		Message:             "room joined",
 		RemainingSeconds:    remaining,
 		FailedChecks:        failedChecks,
+		Paused:              paused,
+		ReconnectSeconds:    waitSeconds,
 	}); err != nil {
 		log.Printf("websocket response failed: %v", err)
 	}
@@ -767,10 +793,10 @@ func (h *Hub) handleObjectMoved(
 		return
 	}
 
-	if game.RoundExpired(room.roundDeadline) {
+	if roomExpired(room) {
 		completedObjectives := game.CompletedObjectiveIDs(room.completedObjectives)
 		objectPositions := game.CopyObjectPositions(room.objectPositions)
-		remaining := game.RemainingSeconds(room.roundDeadline)
+		remaining := roomRemainingSeconds(room)
 
 		players := make([]*Player, 0, len(room.players))
 		for _, roomPlayer := range room.players {
@@ -810,7 +836,7 @@ func (h *Hub) handleObjectMoved(
 
 	completedObjectives := game.CompletedObjectiveIDs(room.completedObjectives)
 	objectPositions := game.CopyObjectPositions(room.objectPositions)
-	remaining := game.RemainingSeconds(room.roundDeadline)
+	remaining := roomRemainingSeconds(room)
 
 	messageType := "game.state_updated"
 	stateMessage := "object moved"
@@ -1023,7 +1049,7 @@ func (h *Hub) recordCheckResult(room *Room, payload json.RawMessage) {
 		h.mu.Unlock()
 		return
 	}
-	expired := time.Now().After(room.roundDeadline.Add(roundGracePeriod))
+	expired := room.pausedAt.IsZero() && time.Now().After(room.roundDeadline.Add(roundGracePeriod))
 	if !result.Solved {
 		room.failedChecks++
 	}
@@ -1054,6 +1080,10 @@ func (h *Hub) finishRoom(room *Room, endReason string) {
 	}
 	delete(h.lobbyStarted, room.code)
 	startedAt := room.startedAt
+	if !room.pausedAt.IsZero() {
+		// Ended during a pause: the pause is not playing time either (see resumeRoundLocked).
+		startedAt = startedAt.Add(time.Since(room.pausedAt))
+	}
 	failedChecks := room.failedChecks
 	h.mu.Unlock()
 
@@ -1092,31 +1122,149 @@ func (h *Hub) leaveRoom(roomCode string, role string, playerID string) {
 		room.leaveTimers = make(map[string]*time.Timer)
 	}
 	room.leaveTimers[role] = time.AfterFunc(h.ReconnectGrace, func() { h.giveUpOnPlayer(room, role) })
+	if room.away == nil {
+		room.away = make(map[string]awaySeat)
+	}
+	room.away[role] = awaySeat{userID: player.userID, until: time.Now().Add(h.ReconnectGrace)}
+	// Nobody loses round time while their partner is away.
+	h.pauseRoundLocked(room)
+	remaining := roomRemainingSeconds(room)
+	paused := !room.pausedAt.IsZero()
+	waitSeconds := reconnectSecondsLeft(room)
 	remainingPlayers := playersOf(room)
 	h.mu.Unlock()
 
 	log.Printf("player %s dropped from room %s as %s, waiting %s for a reconnect", playerID, roomCode, role, h.ReconnectGrace)
 	h.notifyPlayers(remainingPlayers, model.ServerMessage{
-		Type:     "player.reconnecting",
-		RoomCode: roomCode,
-		Message:  "Your partner lost the connection",
+		Type:             "player.reconnecting",
+		RoomCode:         roomCode,
+		Message:          "Your partner lost the connection",
+		RemainingSeconds: remaining,
+		Paused:           paused,
+		ReconnectSeconds: waitSeconds,
 	})
 }
 
-// giveUpOnPlayer runs when a dropped player did not come back within ReconnectGrace.
+// pauseRoundLocked stops the round clock while a player is away. The caller holds h.mu.
+// A round that has not started (one player still loading) or is already over has no clock to stop.
+func (h *Hub) pauseRoundLocked(room *Room) {
+	if room.finished || room.startedAt.IsZero() || !room.pausedAt.IsZero() {
+		return
+	}
+	room.pausedAt = time.Now()
+	room.pausedLeft = max(time.Until(room.roundDeadline), 0)
+	if room.endTimer != nil {
+		room.endTimer.Stop()
+	}
+}
+
+// resumeRoundLocked starts the round clock again with the time that was left when it stopped.
+// The caller holds h.mu.
+func (h *Hub) resumeRoundLocked(room *Room) {
+	if room.pausedAt.IsZero() {
+		return
+	}
+	// Moving the start by the pause keeps it out of the round's duration, so the XP for a fast
+	// round (game.MatchXP) and the match history count only the time actually played.
+	room.startedAt = room.startedAt.Add(time.Since(room.pausedAt))
+	room.pausedAt = time.Time{}
+	if room.finished {
+		return
+	}
+	room.roundDeadline = time.Now().Add(room.pausedLeft)
+	room.endTimer = time.AfterFunc(room.pausedLeft+roundGracePeriod, func() {
+		h.finishRoom(room, db.EndTimeUp)
+	})
+}
+
+// roomRemainingSeconds is the round time left; it stands still during a pause. The caller holds h.mu.
+func roomRemainingSeconds(room *Room) int {
+	if !room.pausedAt.IsZero() {
+		return int(room.pausedLeft.Seconds())
+	}
+	return game.RemainingSeconds(room.roundDeadline)
+}
+
+// roomExpired reports whether the round time is used up; never during a pause. The caller holds h.mu.
+func roomExpired(room *Room) bool {
+	return room.pausedAt.IsZero() && game.RoundExpired(room.roundDeadline)
+}
+
+// reconnectSecondsLeft is how long the room still waits for a dropped player (0 when nobody is
+// away), rounded up so the clients' countdown does not show 0 while the server still waits.
+// The caller holds h.mu.
+func reconnectSecondsLeft(room *Room) int {
+	var latest time.Time
+	for _, seat := range room.away {
+		if seat.until.After(latest) {
+			latest = seat.until
+		}
+	}
+	return secondsUntil(latest)
+}
+
+// secondsUntil rounds up, and is 0 for a time that has passed.
+func secondsUntil(t time.Time) int {
+	left := time.Until(t)
+	if left <= 0 {
+		return 0
+	}
+	return int((left + time.Second - 1) / time.Second)
+}
+
+// RejoinInfo is a running round the user dropped out of and can still go back to.
+type RejoinInfo struct {
+	Code        string `json:"code"`
+	Role        string `json:"role"`
+	SecondsLeft int    `json:"secondsLeft"`
+}
+
+// RejoinableMatch finds the round the user dropped out of (lost connection, closed the tab or
+// pressed Leave) while the room still holds their role (ReconnectGrace).
+func (h *Hub) RejoinableMatch(userID string) (RejoinInfo, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for code, room := range h.rooms {
+		if room.finished {
+			continue
+		}
+		for role, seat := range room.away {
+			if seat.userID != userID {
+				continue
+			}
+			if left := secondsUntil(seat.until); left > 0 {
+				return RejoinInfo{Code: code, Role: role, SecondsLeft: left}, true
+			}
+		}
+	}
+	return RejoinInfo{}, false
+}
+
+// giveUpOnPlayer runs when a dropped player did not come back within ReconnectGrace. The match
+// cannot go on without them, so it is closed for everyone: saved as lost, the room removed, and
+// nobody is offered a way back (RejoinableMatch). Otherwise the partner, who is sent back to the
+// lobby and so drops out of the room too, could rejoin the round alone.
 func (h *Hub) giveUpOnPlayer(room *Room, role string) {
 	h.mu.Lock()
 	if room.leaveTimers[role] == nil { // came back just before the timer fired
 		h.mu.Unlock()
 		return
 	}
-	delete(room.leaveTimers, role)
+	for otherRole, timer := range room.leaveTimers {
+		timer.Stop()
+		delete(room.leaveTimers, otherRole)
+	}
+	room.away = nil
 	remainingPlayers := playersOf(room)
-	if len(room.players) == 0 && len(room.leaveTimers) == 0 && h.rooms[room.code] == room {
+	if h.rooms[room.code] == room {
 		delete(h.rooms, room.code)
-		log.Printf("room deleted after final player left: %s", room.code)
+		log.Printf("room %s closed: a player did not come back in time", room.code)
 	}
 	h.mu.Unlock()
+
+	// Saves the round (only if it had started and is not saved yet), which also marks the lobby
+	// completed in the database.
+	h.finishRoom(room, db.EndTimeUp)
 
 	h.notifyPlayers(remainingPlayers, model.ServerMessage{
 		Type:     "player.disconnected",

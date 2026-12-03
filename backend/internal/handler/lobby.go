@@ -144,6 +144,19 @@ func (h *RealtimeLobbyHandler) HandleJoinLobby(c echo.Context) error {
 	return c.JSON(http.StatusOK, lobby)
 }
 
+// HandleRejoin tells the game whether the user dropped out of a running round they can still go
+// back to: 200 with the room code, role and seconds left, or 204 when there is none.
+func (h *RealtimeLobbyHandler) HandleRejoin(c echo.Context) error {
+	if h.Hub == nil {
+		return c.NoContent(http.StatusNoContent)
+	}
+	info, ok := h.Hub.RejoinableMatch(middleware.UserID(c))
+	if !ok {
+		return c.NoContent(http.StatusNoContent)
+	}
+	return c.JSON(http.StatusOK, info)
+}
+
 type updateLobbyLanguageRequest struct {
 	Lang string `json:"lang"`
 }

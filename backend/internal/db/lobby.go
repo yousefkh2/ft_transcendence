@@ -41,6 +41,7 @@ var (
 	ErrAlreadyJoined         = errors.New("already joined this lobby")
 	ErrNotInLobby            = errors.New("user is not part of this lobby")
 	ErrLobbyNotStarted       = errors.New("lobby has not started yet")
+	ErrLobbyFinished         = errors.New("this match is already over")
 	ErrNotHost               = errors.New("only the host can do this")
 	ErrUnsupportedLang       = errors.New("unsupported language")
 	ErrLobbyLanguageMismatch = errors.New("lobby language does not match your current language")
@@ -489,18 +490,24 @@ func AbandonLobby(ctx context.Context, pool *pgxpool.Pool, code string) error {
 
 func GetParticipantRole(ctx context.Context, pool *pgxpool.Pool, code, userID string) (sessionID, role string, err error) {
 	var roleNullable *string
+	var status string
 	err = pool.QueryRow(ctx,
-		`SELECT gs.id, sp.role
+		`SELECT gs.id, sp.role, gs.status
 		FROM game_sessions gs
 		JOIN session_participants sp ON sp.session_id = gs.id
 		WHERE gs.code = $1 AND sp.user_id = $2`,
 		code, userID,
-	).Scan(&sessionID, &roleNullable)
+	).Scan(&sessionID, &roleNullable, &status)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", "", ErrNotInLobby
 		}
 		return "", "", err
+	}
+	// A saved match (solved, lost, or closed because a player did not come back) cannot be
+	// joined again: that would start a new round in it.
+	if status == "completed" {
+		return "", "", ErrLobbyFinished
 	}
 	if roleNullable == nil {
 		return "", "", ErrLobbyNotStarted
