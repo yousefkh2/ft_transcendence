@@ -1,10 +1,11 @@
 import { setToken } from '../auth/session';
 import { request } from './client';
 
-export async function login(email: string, password: string) {
+// code is only needed when the account has two-factor login on.
+export async function login(email: string, password: string, code?: string) {
 	const { token } = await request<{ token: string }>('/api/auth/login', {
 		method: 'POST',
-		body: { email, password },
+		body: { email, password, code },
 		auth: false,
 	});
 	setToken(token);

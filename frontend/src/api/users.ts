@@ -16,6 +16,7 @@ export interface Profile {
 	learningLanguage: string;
 	avatarUrl?: string;
 	level: LevelInfo;
+	twoFactorEnabled: boolean;
 }
 
 export interface MatchHistoryEntry {
@@ -92,4 +93,17 @@ export function uploadAvatar(picture: Blob): Promise<Profile> {
 
 export function deleteAvatar(): Promise<Profile> {
 	return request<Profile>('/api/users/me/avatar', { method: 'DELETE' });
+}
+
+// qr is a PNG data URL of the same secret, for <img src>.
+export function newTwoFactorSecret(): Promise<{ secret: string; qr: string }> {
+	return request<{ secret: string; qr: string }>('/api/users/me/2fa/secret', { method: 'POST' });
+}
+
+export function enableTwoFactor(secret: string, code: string): Promise<void> {
+	return request<void>('/api/users/me/2fa', { method: 'POST', body: { secret, code } });
+}
+
+export function disableTwoFactor(code: string): Promise<void> {
+	return request<void>('/api/users/me/2fa', { method: 'DELETE', body: { code } });
 }
