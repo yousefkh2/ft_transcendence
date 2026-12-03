@@ -97,6 +97,7 @@ const tr: Messages = {
 		},
 	},
 	auth: {
+		twoFactorCode: 'Doğrulama uygulamandaki kod',
 		loginTitle: 'Tekrar hoş geldin',
 		loginSubtitle: 'Serini sürdürmek için giriş yap.',
 		registerTitle: 'Hesabını oluştur',
@@ -135,6 +136,8 @@ const tr: Messages = {
 		passwordsDontMatch: 'Şifreler eşleşmiyor.',
 	},
 	apiErrors: {
+		twoFactorInvalid: 'Kod yanlış. Tekrar dene.',
+		tooManyAttempts: 'Çok fazla yanlış kod. 15 dakika bekleyip tekrar dene.',
 		chatFriendsOnly: 'Yalnızca arkadaşlarınla sohbet edebilirsin.',
 		chatTooLong: 'Bir mesaj en fazla 1000 karakter olabilir.',
 		invalidCredentials: 'E-posta veya şifre yanlış.',
@@ -359,6 +362,19 @@ const tr: Messages = {
 		repeatPassword: 'Yeni şifreyi tekrarla',
 		passwordChanged: 'Şifren değiştirildi.',
 		passwordError: 'Şifren şu anda değiştirilemedi.',
+	},
+	twoFactor: {
+		title: 'İki adımlı giriş',
+		textOff: 'Hesabını şifrenin yanında bir doğrulama uygulamasından (ör. Google Authenticator veya Aegis) gelen kodla koru.',
+		textOn: 'Açık. Giriş yaparken doğrulama uygulamandaki koda ihtiyacın var.',
+		start: 'Kur',
+		secretHelp: 'Bu QR kodunu doğrulama uygulamanla tara ya da aşağıdaki anahtarı elle ekle, sonra gösterilen kodu gir:',
+		qrAlt: 'Doğrulama uygulaman için QR kodu',
+		codeLabel: '6 haneli kod',
+		enable: 'Aç',
+		disable: 'Kapat',
+		saving: 'Kaydediliyor...',
+		error: 'Bu şu anda yapılamadı.',
 	},
 	deleteAccount: {
 		title: 'Hesabı sil',

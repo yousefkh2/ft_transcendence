@@ -63,6 +63,8 @@
 
 		<EditProfileCard v-if="profile" :profile="profile" @updated="emit('profile-updated', $event)" />
 
+		<TwoFactorCard v-if="profile" :enabled="profile.twoFactorEnabled" />
+
 		<DeleteAccountCard />
 	</div>
 </template>
@@ -92,6 +94,7 @@ import ListSkeleton from './ListSkeleton.vue';
 import ProfileHead from './ProfileHead.vue';
 import ProfileStats from './ProfileStats.vue';
 import RoundList from './RoundList.vue';
+import TwoFactorCard from './TwoFactorCard.vue';
 
 defineProps<{ profile: Profile | null }>();
 const emit = defineEmits<{ 'profile-updated': [profile: Profile] }>();
