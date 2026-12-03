@@ -74,75 +74,68 @@ func (h *AuthHandler) HandleRegister(c echo.Context) error {
 type loginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	Code     string `json:"code"`
 }
 
-func (h *AuthHandler) HandleLogin(c echo.Context) error {
+func (h *AuthHandler) checkLogin(c echo.Context) (userID, username string, err error) {
 	var req loginRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid json")
+		return "", "", echo.NewHTTPError(http.StatusBadRequest, "invalid json")
 	}
 
 	req.Email = strings.TrimSpace(req.Email)
 	if req.Email == "" || req.Password == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "email and password are required")
+		return "", "", echo.NewHTTPError(http.StatusBadRequest, "email and password are required")
 	}
 
-	var userID, passwordHash string
-	err := h.DB.QueryRow(c.Request().Context(),
-		`SELECT id, password_hash FROM users WHERE LOWER(email) = LOWER($1)`,
+	var passwordHash string
+	var totpSecret *string
+	err = h.DB.QueryRow(c.Request().Context(),
+		`SELECT id, username, password_hash, totp_secret FROM users WHERE LOWER(email) = LOWER($1)`,
 		req.Email,
-	).Scan(&userID, &passwordHash)
-
+	).Scan(&userID, &username, &passwordHash, &totpSecret)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
+			return "", "", echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return "", "", echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
+		return "", "", echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
 	}
 
+	if totpSecret != nil {
+		if req.Code == "" {
+			return "", "", echo.NewHTTPError(http.StatusUnauthorized, "two-factor code required")
+		}
+		if err := checkTOTP(userID, *totpSecret, req.Code); err != nil {
+			return "", "", err
+		}
+	}
+	return userID, username, nil
+}
+
+func (h *AuthHandler) HandleLogin(c echo.Context) error {
+	userID, _, err := h.checkLogin(c)
+	if err != nil {
+		return err
+	}
 	token, err := auth.CreateJWT(userID)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
-
 	return c.JSON(http.StatusOK, map[string]string{"token": token})
 }
 
 func (h *AuthHandler) HandleRealtimeLogin(c echo.Context) error {
-	var req loginRequest
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid json")
-	}
-
-	req.Email = strings.TrimSpace(req.Email)
-	if req.Email == "" || req.Password == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "email and password are required")
-	}
-
-	var userID, username, passwordHash string
-	err := h.DB.QueryRow(c.Request().Context(),
-		`SELECT id, username, password_hash FROM users WHERE LOWER(email) = LOWER($1)`,
-		req.Email,
-	).Scan(&userID, &username, &passwordHash)
+	userID, username, err := h.checkLogin(c)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
-		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return err
 	}
-
-	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
-	}
-
 	token, err := auth.CreateJWT(userID)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
-
 	return c.JSON(http.StatusOK, map[string]string{"token": token, "username": username})
 }
