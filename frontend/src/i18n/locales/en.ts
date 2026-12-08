@@ -13,7 +13,7 @@ const en = {
 		email: 'Email',
 		password: 'Password',
 		username: 'Username',
-		learningLanguage: 'Learning language',
+		learningLanguage: 'I want to learn',
 		currentPassword: 'Current password',
 		xp: '{xp} XP',
 		somethingWentWrong: 'Something went wrong. Please try again.',

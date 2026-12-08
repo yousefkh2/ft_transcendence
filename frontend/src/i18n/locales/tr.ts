@@ -14,7 +14,7 @@ const tr: Messages = {
 		email: 'E-posta',
 		password: 'Şifre',
 		username: 'Kullanıcı adı',
-		learningLanguage: 'Öğrenilen dil',
+		learningLanguage: 'Öğrenmek istediğim dil',
 		currentPassword: 'Mevcut şifre',
 		xp: '{xp} XP',
 		somethingWentWrong: 'Bir şeyler ters gitti. Lütfen tekrar dene.',
