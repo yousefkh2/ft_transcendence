@@ -532,6 +532,13 @@ more than a "use a library" task.
     (injectable allowed origins instead of a hardcoded `localhost:5173`)
   - check the module list and mandatory requirements against the subject
 
+- **Claude (Anthropic)** was used by mimalek as a development assistant and reviewer.
+  Claude was used to:
+- improve and refactor repetitive CSS styling to keep the design consistent and maintainable
+- review Vue components and suggest improvements to code structure and reusability
+- identify potential accessibility issues and suggest improvements
+- explain concepts and help troubleshoot frontend bugs during development
+
 
 ## Known Limitations
 
