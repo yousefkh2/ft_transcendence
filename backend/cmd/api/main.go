@@ -28,6 +28,7 @@ func main() {
 	realtimeLobbyHandler := &handler.RealtimeLobbyHandler{DB: pool, Hub: hub}
 	progressHandler := &handler.ProgressHandler{DB: pool}
 	chatHandler := &handler.ChatHandler{DB: pool, Push: hub.PushChat}
+	speechHandler := &handler.SpeechHandler{DB: pool, Hub: hub, Limiter: handler.NewReviewLimiter()}
 
 	e := echo.New()
 	e.HTTPErrorHandler = middleware.ErrorHandler(e)
@@ -87,6 +88,8 @@ func main() {
 	lobbies.POST("/:code/join", lobbyHandler.HandleJoinLobby)
 	lobbies.POST("/:code/leave", lobbyHandler.HandleLeaveLobby)
 	lobbies.PATCH("/:code/language", lobbyHandler.HandleUpdateLobbyLanguage)
+	lobbies.POST("/:code/transcription-session", speechHandler.HandleTranscriptionSession)
+	lobbies.POST("/:code/review", speechHandler.HandleReview)
 
 	realtimeLobbies := e.Group("/api/v2/lobbies", middleware.EchoWithAuth)
 	realtimeLobbies.POST("", realtimeLobbyHandler.HandleCreateLobby)
