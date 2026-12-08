@@ -14,7 +14,7 @@ const pl: Messages = {
 		email: 'E-mail',
 		password: 'Hasło',
 		username: 'Nazwa użytkownika',
-		learningLanguage: 'Język nauki',
+		learningLanguage: 'Chcę się uczyć',
 		currentPassword: 'Obecne hasło',
 		xp: '{xp} XP',
 		somethingWentWrong: 'Coś poszło nie tak. Spróbuj ponownie.',

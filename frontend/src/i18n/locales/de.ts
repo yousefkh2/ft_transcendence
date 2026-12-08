@@ -13,7 +13,7 @@ const de: Messages = {
 		email: 'E-Mail',
 		password: 'Passwort',
 		username: 'Benutzername',
-		learningLanguage: 'Lernsprache',
+		learningLanguage: 'Ich möchte lernen',
 		currentPassword: 'Aktuelles Passwort',
 		xp: '{xp} XP',
 		somethingWentWrong: 'Etwas ist schiefgelaufen. Bitte versuch es noch einmal.',
