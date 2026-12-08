@@ -1,5 +1,5 @@
 <template>
-	<LegalLayout title="Privacy Policy" updated="October 27, 2026">
+	<LegalLayout title="Privacy Policy" updated="December 3, 2026">
 		<p>
 			This policy explains which personal data LingoDash collects when you use it, why we need it,
 			who it is shared with and what rights you have. We only collect what the game needs to work.
@@ -37,6 +37,10 @@
 			<li>Your XP.</li>
 			<li>The rounds you play: game mode, language, start and end time, your role and the result.</li>
 			<li>The achievements you unlock and when you unlocked them.</li>
+			<li>
+				The corrections you get after a round (what you said, a better version and a short explanation), if
+				the live transcript was on. See section 3.
+			</li>
 		</ul>
 		<h3>Friends and chat</h3>
 		<ul>
@@ -76,7 +80,7 @@
 			on the technical messages needed to connect the two browsers; it never receives your audio.
 		</p>
 		<ul>
-			<li>We do <strong>not</strong> record, store or analyse your audio.</li>
+			<li>We do <strong>not</strong> record or store your audio.</li>
 			<li>Only the other player in your lobby can hear you.</li>
 			<li>
 				Because the connection is direct, the other player's browser can see your network (IP) address,
@@ -84,6 +88,34 @@
 			</li>
 		</ul>
 		<p>You decide when your microphone is on. Your browser always asks for permission first.</p>
+		<h3>Live transcript and corrections</h3>
+		<p>
+			When this feature is switched on for LingoDash, what you say <strong>during a round</strong> is turned into
+			text so both players can read the conversation and you can get corrections afterwards:
+		</p>
+		<ul>
+			<li>
+				While a round runs, your browser sends your microphone audio to <strong>Soniox</strong> (USA), a
+				speech recognition service, which turns it into text. Only your own microphone is sent from your browser,
+				and only during the round. Our server never receives your audio. According to its privacy policy, Soniox
+				does not store audio sent for live transcription and does not use it to train its models.
+			</li>
+			<li>
+				The text of each sentence goes to our server, which shows it to you and the other player. Our server
+				keeps the conversation of a round in memory only, for up to 30 minutes after the round, and never writes
+				it to the database.
+			</li>
+			<li>
+				After the round, our server sends that conversation (with the two usernames and roles) to
+				<strong>OpenAI</strong> (USA), which writes up to 3 corrections for you. These corrections are saved in
+				your account.
+			</li>
+			<li>
+				OpenAI processes this data for us under its API terms. According to its API data policy, it does not
+				use data sent through its API to train its models.
+			</li>
+			<li>Muting your microphone also stops the transcript of your voice.</li>
+		</ul>
 
 		<h2>4. Why we use your data</h2>
 		<ul>
@@ -91,6 +123,7 @@
 			<li>To run game rounds, match you with other players and keep track of your XP and rounds.</li>
 			<li>To let you add friends, see your friends list and see which friends are online.</li>
 			<li>To connect the voice call between the two players of a lobby.</li>
+			<li>To show the live transcript of a round and give you corrections after it.</li>
 			<li>To keep the service secure, for example by protecting accounts against misuse.</li>
 		</ul>
 		<p>
@@ -116,6 +149,14 @@
 			<li>Your email address and password hash are never shown to other players.</li>
 			<li>The project team can access the database to run and maintain LingoDash.</li>
 			<li>The other player in your lobby hears your voice while your microphone is on, as described in section 3.</li>
+			<li>
+				The other player in your lobby sees the transcript of what you say during a round. Your corrections are
+				only shown to you.
+			</li>
+			<li>
+				When the live transcript is on, Soniox receives your voice and OpenAI receives the round's conversation
+				(section 3).
+			</li>
 		</ul>
 		<p>We never sell your data or share it for advertising.</p>
 
@@ -130,8 +171,9 @@
 		<p>
 			We keep your data for as long as your account exists. You can delete your account yourself at any
 			time on your profile page (Dashboard, then Profile, then Delete account). Your profile, profile
-			picture, friendships, chat messages, achievements and your entries in past rounds are deleted right
-			away. Finished rounds you played stay in
+			picture, friendships, chat messages, achievements, corrections and your entries in past rounds are
+			deleted right away. The conversation of a round is never stored in the database: it disappears from our
+			server's memory at most 30 minutes after the round. Finished rounds you played stay in
 			the other player's match history, without any link to your account.
 		</p>
 
