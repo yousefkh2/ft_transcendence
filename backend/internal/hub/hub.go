@@ -108,6 +108,8 @@ type Hub struct {
 	// Voice chat per lobby: code -> userID -> connection, and who has a working microphone.
 	voicePeers     map[string]map[string]*Player
 	voiceConnected map[string]map[string]bool
+	// Live transcript per lobby code (transcript.go).
+	transcripts map[string]*roundTranscript
 	// voiceRequired blocks readying up until the player's microphone is connected.
 	voiceRequired bool
 	// isLobbyMember checks that a user joined the lobby through the API.
@@ -407,6 +409,7 @@ func (h *Hub) startLobbyCountdown(code string) {
 		RoomCode: code,
 		Message:  "match started",
 	})
+	h.startTranscript(code)
 	time.AfterFunc(h.gameJoinTimeout, func() { h.abandonIfNotJoined(code) })
 }
 
@@ -432,6 +435,8 @@ func (h *Hub) abandonIfNotJoined(code string) {
 	h.mu.Unlock()
 
 	log.Printf("match %s abandoned: not every player joined the game in time", code)
+	// The round never ran: stop the live transcript that started with it.
+	h.endTranscript(code)
 	if h.AbandonMatch != nil {
 		if err := h.AbandonMatch(code); err != nil {
 			log.Printf("failed to abandon lobby %s: %v", code, err)
@@ -1086,6 +1091,8 @@ func (h *Hub) finishRoom(room *Room, endReason string) {
 	}
 	failedChecks := room.failedChecks
 	h.mu.Unlock()
+
+	defer h.endTranscript(room.code)
 
 	if h.SaveMatch == nil {
 		return

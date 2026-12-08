@@ -15,6 +15,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-transcendence}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       VOICE_REQUIRED: ${VOICE_REQUIRED:-true}
+      # Optional: live transcript and AI review after a round. Without a key the game still works.
+      SONIOX_API_KEY: ${SONIOX_API_KEY:-}
+      SONIOX_MODEL: ${SONIOX_MODEL:-stt-rt-v6}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_REVIEW_MODEL: ${OPENAI_REVIEW_MODEL:-gpt-4o-mini}
     # No published port: the only way in is nginx over HTTPS (the subject requires HTTPS for every
     # connection to the backend). Containers still reach each other on the internal Docker network.
     depends_on:
