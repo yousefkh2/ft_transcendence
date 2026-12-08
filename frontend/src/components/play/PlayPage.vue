@@ -33,27 +33,47 @@
 		</header>
 
 		<!-- The game is designed for 16:9. The frame keeps that shape and is as large as fits, so Godot
-		     never adds black bars; leftover space shows the page background instead. -->
-		<main id="main" class="relative flex-1 min-h-0 grid place-items-center [container-type:size] bg-surface" tabindex="-1">
+		     never adds black bars; leftover space shows the page background instead.
+		     During a round the transcript gets its own column (below the game on narrow screens). -->
+		<main
+			id="main"
+			class="relative flex-1 min-h-0 grid bg-surface"
+			:class="showTranscript ? 'grid-cols-[minmax(0,1fr)_320px] max-[900px]:grid-cols-1 max-[900px]:grid-rows-[minmax(0,1fr)_minmax(0,40%)]' : 'grid-cols-1'"
+			tabindex="-1"
+		>
 			<h1 class="sr-only">{{ t('play.heading') }}</h1>
-			<iframe
-				ref="gameFrame"
-				class="block w-[min(100cqw,100cqh*16/9)] aspect-video border-0 bg-[#000] fullscreen:w-full fullscreen:h-full"
-				src="/game.html"
-				:title="t('play.gameTitle')"
-				allow="fullscreen; microphone"
-				@load="loaded = true"
-			></iframe>
-			<div v-if="!loaded" class="absolute inset-0 flex flex-col items-center justify-center gap-3.5 text-on-primary text-md font-semibold bg-surface-inverse" role="status">
-				<BrandBolt />
-				<span>{{ t('play.loading') }}</span>
+			<div class="relative min-w-0 min-h-0 grid place-items-center [container-type:size]">
+				<iframe
+					ref="gameFrame"
+					class="block w-[min(100cqw,100cqh*16/9)] aspect-video border-0 bg-[#000] fullscreen:w-full fullscreen:h-full"
+					src="/game.html"
+					:title="t('play.gameTitle')"
+					allow="fullscreen; microphone"
+					@load="loaded = true"
+				></iframe>
+				<div v-if="!loaded" class="absolute inset-0 flex flex-col items-center justify-center gap-3.5 text-on-primary text-md font-semibold bg-surface-inverse" role="status">
+					<BrandBolt />
+					<span>{{ t('play.loading') }}</span>
+				</div>
+				<RoundDebrief
+					v-if="debriefOpen"
+					:review-status="transcript.reviewStatus.value"
+					:corrections="transcript.corrections.value"
+					@close="debriefOpen = false"
+				/>
 			</div>
+			<TranscriptPanel
+				v-if="showTranscript"
+				:status="transcript.status.value"
+				:lines="transcript.lines.value"
+				:partial="transcript.partial.value"
+			/>
 		</main>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import logo from '../../images/logo-transparent.png';
 import { useHeartbeat } from '../../composables/useHeartbeat';
 import { useVoiceChat, type VoiceStatus } from '../../composables/useVoiceChat';
@@ -62,12 +82,26 @@ import BaseButton from '../base/BaseButton.vue';
 import BaseIcon from '../base/BaseIcon.vue';
 import { t } from '../../i18n';
 import BrandBolt from '../base/BrandBolt.vue';
+import TranscriptPanel from './TranscriptPanel.vue';
+import RoundDebrief from './RoundDebrief.vue';
+import { useLiveTranscript } from '../../composables/useLiveTranscript';
 
 useHeartbeat();
 
 const gameFrame = ref<HTMLIFrameElement | null>(null);
 const loaded = ref(false);
 const voice = useVoiceChat();
+const transcript = useLiveTranscript(voice);
+
+const debriefOpen = ref(false);
+watch(transcript.reviewStatus, (status) => {
+	if (status === 'loading') debriefOpen.value = true;
+	if (status === 'idle') debriefOpen.value = false;
+});
+// Stays after the round: the game leaves the voice chat while the corrections are still arriving.
+const showTranscript = computed(
+	() => transcript.status.value !== 'disabled' && (voice.status.value !== 'off' || transcript.status.value === 'finished'),
+);
 
 const VOICE_STATUS_KEYS = {
 	off: 'play.voice.off',
