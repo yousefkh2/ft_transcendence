@@ -196,7 +196,7 @@ func create_lobby() -> void:
 	]
 	var body = JSON.stringify({
 		"gameMode": "apartment_setup",
-		"lang": GameState.lobby_locale
+		"lang": _get_active_language_code()
 	})
 	var error = request(
 		GameState.api_url() + "/api/v2/lobbies",

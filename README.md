@@ -94,7 +94,7 @@ container on the project's internal Docker network.
 | **gzovkic** | Product Owner, Developer | Godot game, game networking, voice chat, HTTPS/LAN hosting, match history & XP, chat, levels & achievements |
 | **dreule** (Daniel) | Technical Lead, Developer | Backend core: Echo API, authentication, lobbies & matchmaking, role resolution, Docker/DB setup, WebRTC signalling |
 | **mimalek** (Miguel) | Project Manager, Developer | Frontend: landing page, dashboard, design system, accessibility, interface translations, profiles, avatars, friends UI, legal pages |
-| **yousefkh2** (Yousef) | Developer | Project foundation (Docker setup, CI), first version of the realtime WebSocket hub, server-side round state (object positions, objectives, round timer) |
+| **ykhattab** (Yousef) | Developer | Project foundation (Docker setup, CI), first version of the realtime WebSocket hub, server-side round state (object positions, objectives, round timer) |
 
 ## Project Management
 

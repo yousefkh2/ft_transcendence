@@ -1,6 +1,5 @@
 extends Control
 
-@onready var create_lobby_interface: Panel = $create_lobby_interface
 @onready var lobby_interface: Panel = $lobby_interface
 @onready var http_request: HTTPRequest = $HTTPRequest
 @onready var lobby_code_input: LineEdit = $lobby_interface/LineEdit
@@ -32,7 +31,6 @@ var shown_rejoin_seconds := -1
 var rejoin_rechecked := false
 
 func _ready():
-	create_lobby_interface.visible = false
 	lobby_code_input.text_changed.connect(_on_lobby_code_text_changed)
 	call_deferred("_show_pending_lobby_message")
 
@@ -71,35 +69,15 @@ func _on_avatar_changed() -> void:
 func _on_login_failed(message: String) -> void:
 	GameState.log_error("Login failed: " + message)
 
-func _on_back_button_pressed() -> void:
-	create_lobby_interface.visible = false
-
+# The lobby is created in the language the game is currently set to.
 func _on_create_lobby_pressed() -> void:
-	create_lobby_interface.visible = true
+	http_request.create_lobby()
 
 func _on_lobby_button_pressed() -> void:
 	get_tree().change_scene_to_file(main_menu)
 
 func _on_select_dev_game_button_pressed() -> void:
 	get_tree().change_scene_to_file(dev_game_select)
-
-func _on_create_pressed() -> void:
-	if GameState.lobby_locale != _get_active_language_code():
-		message.text = tr("_LOBBY_LANGUAGE_MISMATCH_")
-		return
-
-	http_request.create_lobby()
-
-func _get_active_language_code() -> String:
-	match GameState.selected_locale:
-		"GERMAN":
-			return "de"
-		"POLISH":
-			return "pl"
-		"TURKISH":
-			return "tr"
-		_:
-			return "en"
 
 func _on_lobby_created(code: String) -> void:
 	get_tree().change_scene_to_file(pre_game_lobby)

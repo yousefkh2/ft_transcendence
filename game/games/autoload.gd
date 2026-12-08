@@ -31,7 +31,6 @@ var player_name: String = ""
 var player_level: int = -1  # -1 until the profile is loaded
 var game_lang: String = ""
 var selected_locale: String = "ENGLISH"
-var lobby_locale: String = "en"
 var player_role: int = 0
 var lobby_message: String = ""
 # Set by the lobby's "Back to your game" button until the game room answers (livingroom_game.gd).
