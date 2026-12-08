@@ -35,18 +35,25 @@ interface Peer {
 	pendingCandidates: RTCIceCandidateInit[];
 }
 
-interface SignalMessage {
+export interface SignalMessage {
 	type: string;
 	message?: string;
 	peers?: string[];
+	playerId?: string;
 	fromUser?: string;
 	sdp?: string;
 	candidate?: string;
+	text?: string;
 }
+
+// Passed on to useLiveTranscript.
+const ROUND_EVENTS = new Set(['round.started', 'round.finished', 'voice.transcript']);
 
 export function useVoiceChat() {
 	const status = ref<VoiceStatus>('off');
 	const muted = ref(false);
+	const selfId = ref('');
+	const roundListeners = new Set<(message: SignalMessage) => void>();
 
 	let roomCode = '';
 	let socket: WebSocket | null = null;
@@ -120,8 +127,13 @@ export function useVoiceChat() {
 
 	async function handleMessage(message: SignalMessage) {
 		const from = message.fromUser ?? '';
+		if (ROUND_EVENTS.has(message.type)) {
+			roundListeners.forEach((listener) => listener(message));
+			return;
+		}
 		switch (message.type) {
 			case 'voice.joined':
+				selfId.value = message.playerId ?? '';
 				for (const userId of message.peers ?? []) await offerTo(userId);
 				updateStatus();
 				break;
@@ -240,7 +252,25 @@ export function useVoiceChat() {
 		microphone?.getAudioTracks().forEach((track) => (track.enabled = !muted.value));
 	}
 
+	function onRoundEvent(listener: (message: SignalMessage) => void) {
+		roundListeners.add(listener);
+		return () => roundListeners.delete(listener);
+	}
+
+	function sendTranscript(text: string) {
+		send({ type: 'voice.transcript', text });
+	}
+
+	// Same track the partner hears: muting it also stops the transcript.
+	function microphoneTrack(): MediaStreamTrack | null {
+		return microphone?.getAudioTracks()[0] ?? null;
+	}
+
+	function currentRoom() {
+		return roomCode;
+	}
+
 	onBeforeUnmount(leave);
 
-	return { status, muted, join, leave, toggleMute };
+	return { status, muted, selfId, join, leave, toggleMute, onRoundEvent, sendTranscript, microphoneTrack, currentRoom };
 }

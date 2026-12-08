@@ -25,6 +25,7 @@ import (
 //	client <-> client webrtc.offer / webrtc.answer / webrtc.ice_candidate {targetUser} -> {fromUser}
 //	client -> server  voice.status {connected}        microphone live and connected to the other player
 //	server -> others  voice.peer_left {fromUser}
+//	client -> server  voice.transcript {text}         live transcript, see transcript.go
 //
 // The voice connection is separate from the lobby and game connections, so the call keeps going
 // while the game switches from the lobby to the match.
@@ -57,6 +58,8 @@ func (h *Hub) HandleVoiceWebSocket(c echo.Context) error {
 			h.relayVoiceSignal(ctx, peer, message, code)
 		case "voice.status":
 			h.setVoiceConnected(code, peer, message.Connected)
+		case "voice.transcript":
+			h.addTranscriptLine(ctx, peer, code, message.Text)
 		default:
 			_ = peer.send(ctx, model.ServerMessage{Type: "error", Message: "unknown message type"})
 		}

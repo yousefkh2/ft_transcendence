@@ -22,6 +22,8 @@ themselves on a leaderboard.
 - Live 2-player game made in **Godot 4**, exported to WebAssembly and embedded in the website
 - Lobbies with join codes, roles, ready-up and countdown
 - **Peer-to-peer voice chat** (WebRTC) between the two players of a lobby
+- **Live transcript** of the conversation during a round, and **AI corrections** of your own
+  mistakes after it
 - Accounts with email + password, profile editing, profile pictures, online status
 - Friends, **live text chat** between friends, public profiles
 - Match history, XP, **levels, 13 achievements and a leaderboard**
@@ -66,6 +68,10 @@ A step-by-step guide for two-PC testing and troubleshooting is in [SETUP.md](SET
 | `VITE_API_URL` | leave **empty** – the site talks to the address it was opened from |
 | `VOICE_REQUIRED` | `false` lets you ready up without a microphone (testing from the Godot editor) |
 | `VITE_STUN_URLS` | optional STUN servers for voice chat across different networks |
+| `SONIOX_API_KEY` / `SONIOX_MODEL` | optional – live transcript (speech to text, model `stt-rt-v6`) |
+| `OPENAI_API_KEY` / `OPENAI_REVIEW_MODEL` | optional – AI corrections after a round (`gpt-4o-mini`) |
+
+Without both keys the transcript and the corrections are switched off; the game itself works the same.
 
 ### Useful commands
 
@@ -94,7 +100,7 @@ container on the project's internal Docker network.
 | **gzovkic** | Product Owner, Developer | Godot game, game networking, voice chat, HTTPS/LAN hosting, match history & XP, chat, levels & achievements |
 | **dreule** (Daniel) | Technical Lead, Developer | Backend core: Echo API, authentication, lobbies & matchmaking, role resolution, Docker/DB setup, WebRTC signalling |
 | **mimalek** (Miguel) | Project Manager, Developer | Frontend: landing page, dashboard, design system, accessibility, interface translations, profiles, avatars, friends UI, legal pages |
-| **ykhattab** (Yousef) | Developer | Project foundation (Docker setup, CI), first version of the realtime WebSocket hub, server-side round state (object positions, objectives, round timer) |
+| **ykhattab** (Yousef) | Developer, game concept | Original game idea, project foundation (Docker setup, CI), first version of the realtime WebSocket hub, server-side round state (object positions, objectives, round timer), live transcript & AI corrections |
 
 ## Project Management
 
@@ -221,7 +227,7 @@ erDiagram
 | `session_participants` | `session_id` → game_sessions, `user_id` → users, UNIQUE (`session_id`, `user_id`); `role` (`mission_control` / `on_site`, NULL until chosen), `is_winner`, `score_delta` (XP earned) | who played which round in which role; each role can be taken only once per round – checked inside a transaction that locks the lobby row (`FOR UPDATE`) |
 | `direct_messages` | `sender_id`, `recipient_id` → users, `body TEXT` (CHECK 1–1000 chars), `created_at`, `read_at`; CHECK: not to yourself | friend chat; indexed per conversation and on unread messages |
 | `user_achievements` | PK (`user_id`, `achievement_id`), `unlocked_at`, `seen_at` | unlocked achievements; `seen_at` drives the "unlocked!" pop-up |
-| `flashcards` | `user_id` → users, `session_id` → game_sessions, `original_phrase`, `corrected_phrase`, `explanation`, `mastery_level` | prepared for a future review feature, not used yet |
+| `flashcards` | `user_id` → users, `session_id` → game_sessions, `original_phrase`, `corrected_phrase`, `explanation`, `mastery_level` | the AI corrections a player got after a round (`mastery_level` is not used yet) |
 
 Deleting an account cascades to friendships, messages, avatars, achievements and participations.
 Finished rounds the user hosted are kept: the backend clears `host_user_id` first, so the rounds
@@ -337,6 +343,21 @@ switches from the lobby to the round.
 
 ---
 
+### Live transcript and corrections
+
+1. When the countdown ends, the hub sends `round.started` on the voice socket. Each browser asks
+   `POST /api/lobbies/:code/transcription-session` for a **single-use Soniox key** (valid 60 s, the
+   real key stays on the server) and streams **its own microphone** to Soniox.
+2. Every finished sentence goes back over the voice socket (`voice.transcript`). The hub takes the
+   speaker from the login token, keeps the line in memory and shows it to both players.
+3. When the round is saved, the hub sends `round.finished`. Each browser asks
+   `POST /api/lobbies/:code/review`: the backend sends the conversation to OpenAI and **streams**
+   the answer back, up to 3 lines `what you said ||| better ||| why`, which appear one by one.
+   They are saved in `flashcards`. The conversation itself is never written to the database and
+   is deleted from memory 30 minutes after the round.
+
+Rate limits per player: one review per round, 10 reviews and 20 transcription sessions per hour.
+
 ## Features List
 
 | Feature | Description | Who |
@@ -349,6 +370,7 @@ switches from the lobby to the round.
 | Lobbies & matchmaking | codes, join/leave, roles, ready, countdown, language per lobby | Daniel, gzovkic |
 | The game (Godot) | menu, lobby, living-room puzzle, timer, checks, end screens, translations | gzovkic |
 | Voice chat | WebRTC signalling and browser audio | gzovkic, Daniel |
+| Live transcript & AI corrections | Soniox speech to text during the round, streamed OpenAI corrections after it | ykhattab |
 | Text chat | friends-only live messages, unread counters | gzovkic |
 | Match history & XP | saved rounds, XP formula, history list | gzovkic, Daniel |
 | Levels, achievements, leaderboard | see "Scoring" above | gzovkic |
@@ -363,7 +385,7 @@ switches from the lobby to the round.
 
 ## Modules
 
-**Total claimed: 16 points** (14 required + 2 bonus).
+**Total claimed: 19 points** (14 required + 5 bonus).
 
 | # | Module | Type | Pts | Who |
 |---|---|---|---|---|
@@ -377,7 +399,9 @@ switches from the lobby to the round.
 | 8 | User Management – Game statistics & match history | Minor | 1 | gzovkic |
 | 9 | Gaming – Gamification system | Minor | 1 | gzovkic |
 | 10 | Module of choice – Peer-to-peer voice chat (WebRTC) | Major | 2 | gzovkic, Daniel |
-| | **Total** | | **16** | |
+| 11 | Artificial Intelligence – Complete LLM system interface | Major | 2 | ykhattab |
+| 12 | Artificial Intelligence – Voice/speech integration | Minor | 1 | ykhattab |
+| | **Total** | | **19** | |
 
 ### 1. Frontend + backend framework (Major, 2)
 **Why:** a framework on both sides gives structure (routing, components, middleware) for a team of three.
@@ -456,6 +480,27 @@ played – Mission Control has to describe the room out loud.
 the Godot ↔ website bridge, lobby rules) and is the feature the whole game depends on – it is far
 more than a "use a library" task.
 
+### 11. Complete LLM system interface (Major, 2)
+**Why:** the point of the game is to get better at speaking, so after each round every player gets
+feedback on what *they* said.
+**How:** `backend/internal/handler/speech.go`. The backend builds the prompt (the round's
+conversation and the rules: only the caller's lines, at most 3 corrections, a fixed
+`said ||| better ||| why` format, low temperature), calls OpenAI with `stream: true` and passes
+every piece on to the browser as it arrives (`X-Accel-Buffering: no` so nginx does not hold it
+back). The browser shows each correction as soon as its line is complete.
+**Error handling:** no key → feature off; OpenAI down → 502; stream breaks → the browser shows an
+error; lines in the wrong format are skipped. **Rate limiting:** `ratelimit.go` (see above).
+
+### 12. Voice/speech integration (Minor, 1)
+**Why:** the corrections need to know what was said, and seeing your own words while you speak
+helps. Different from module 10: that one carries audio between the players, this one turns
+speech into text.
+**How:** each browser streams its own microphone to Soniox over a WebSocket with a single-use key
+from our backend. Soniox gets the round's language only as a *hint*, so mistakes and words in
+another language are written down as spoken. Sentences Soniox was unsure about (coughs, noise)
+are dropped. We first used OpenAI's transcription, but it sometimes guessed whole sentences in
+other languages from short noises.
+
 ---
 
 ## Individual Contributions
@@ -484,6 +529,10 @@ more than a "use a library" task.
 - *Challenges:* longer German/Polish texts broke layouts → layouts reworked for every language.
 
 ### ykhattab (Yousef)
+- **Game concept:** started the project and proposed the idea it is built on, a cooperative game
+  for language learners, inspired by *Keep Talking and Nobody Explodes*: one player has the
+  information, the other has the controls, so the only way to win is to talk in the language they
+  are learning.
 - **Project foundation:** dockerized project setup (backend + frontend containers, Makefile) and
   the first **GitHub Actions CI** checks.
 - **Realtime foundation:** the first version of the WebSocket hub – room join with acknowledgement,
@@ -491,8 +540,12 @@ more than a "use a library" task.
 - **Server-side round state:** object positions stored per room, objectives modelled as data and
   evaluated on the server, round completion broadcast to both players, and the **round timer**
   (deadline stored when the room fills, expiry on the server).
-- An early **speech-transcription proof of concept** (live transcripts forwarded to the room);
-  the team later chose peer-to-peer voice chat instead, so it is not part of the final version.
+- **Live transcript and AI corrections** (modules 11 and 12): transcription sessions with
+  Soniox, the transcript in the hub, the streamed OpenAI review with rate limiting, the
+  conversation panel and the corrections card, and the privacy policy section about it.
+- *Challenges:* a transcription that writes down learners' mistakes instead of fixing them, and
+  noise turning into invented sentences → compared speech-to-text services and switched to Soniox,
+  dropping low-confidence sentences.
 
 ---
 
@@ -508,6 +561,10 @@ more than a "use a library" task.
 - WCAG 2.1 – https://www.w3.org/TR/WCAG21/
 - nginx WebSocket proxying – https://nginx.org/en/docs/http/websocket.html
 - JWT – https://jwt.io/introduction · bcrypt – https://pkg.go.dev/golang.org/x/crypto/bcrypt
+- Soniox real-time transcription, temporary API keys – https://soniox.com/docs/stt/rt/real-time-transcription
+- OpenAI Chat Completions streaming – https://platform.openai.com/docs/api-reference/chat-streaming
+- MediaRecorder – https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder
+- Streaming fetch responses – https://developer.mozilla.org/en-US/docs/Web/API/Streams_API/Using_readable_streams
 
 ### How AI was used
 
@@ -531,6 +588,19 @@ more than a "use a library" task.
   - suggest test cases for the WebSocket room lifecycle and how to make the hub testable
     (injectable allowed origins instead of a hardcoded `localhost:5173`)
   - check the module list and mandatory requirements against the subject
+
+- **Claude Code (Anthropic)** was used by ykhattab as a pair programmer for the live transcript and
+  the AI corrections. Claude was used to:
+  - research and compare speech-to-text services (OpenAI, Soniox, ElevenLabs, Deepgram) for
+    learners' speech, before choosing Soniox after testing it
+  - write code from his design in small, reviewable commits (Go handlers, hub changes, Vue
+    composable)
+  - explain concepts along the way (temporary API keys, streaming responses, server-sent events,
+    WebSocket audio streaming)
+  - check the module against the subject and the evaluation sheet
+
+  He tested and reviewed the code file by file, and simplified it before submitting (removed
+  unused code and outdated comments).
 
 - **Claude (Anthropic)** was used by mimalek as a development assistant and reviewer.
   Claude was used to:
