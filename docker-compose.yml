@@ -96,6 +96,14 @@ services:
     depends_on:
       - prometheus
     restart: always
+  # Translates nginx's /stub_status page into Prometheus metrics.
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter
+    command:
+      - '--nginx.scrape-uri=http://nginx:8080/stub_status'
+    depends_on:
+      - nginx
+    restart: always
   alertmanager:
     image: prom/alertmanager
     ports:
