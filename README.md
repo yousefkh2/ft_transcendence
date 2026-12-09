@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by gzovkic, dreule, mimalek, ykhattab*
+*This project has been created as part of the 42 curriculum by gzovkic, dreule, mimalek, ykhattab, apregitz*
 
 # LingoDash
 
@@ -101,6 +101,7 @@ container on the project's internal Docker network.
 | **dreule** (Daniel) | Technical Lead, Developer | Backend core: Echo API, authentication, lobbies & matchmaking, role resolution, Docker/DB setup, WebRTC signalling |
 | **mimalek** (Miguel) | Project Manager, Developer | Frontend: landing page, dashboard, design system, accessibility, interface translations, profiles, avatars, friends UI, legal pages |
 | **ykhattab** (Yousef) | Developer, game concept | Original game idea, project foundation (Docker setup, CI), first version of the realtime WebSocket hub, server-side round state (object positions, objectives, round timer), live transcript & AI corrections |
+| **apregitz** (Anakin) | Developer | Two-factor login (TOTP), reconnect after a dropped connection, monitoring (Prometheus, Grafana, Alertmanager), Adminer |
 
 ## Project Management
 
@@ -155,6 +156,7 @@ erDiagram
         varchar username UK "3-20 chars, unique ignoring case"
         varchar email UK "unique ignoring case"
         varchar password_hash "bcrypt"
+        text totp_secret "NULL = 2FA off"
         int xp
         varchar learning_lang "en / de / pl / tr"
         timestamptz last_seen_at "heartbeat"
@@ -220,7 +222,7 @@ erDiagram
 
 | Table | Key fields and rules | What it stores |
 |---|---|---|
-| `users` | `id UUID PK`, `username VARCHAR(50)`, `email VARCHAR(255)` – both **unique ignoring case** (unique indexes on `LOWER(...)`, so `Anna` and `anna` are the same user), `password_hash` (bcrypt), `xp INT`, `learning_lang VARCHAR(5)` (default `de`), `last_seen_at`, `created_at` | accounts, total XP, online status (last heartbeat) |
+| `users` | `id UUID PK`, `username VARCHAR(50)`, `email VARCHAR(255)` – both **unique ignoring case** (unique indexes on `LOWER(...)`, so `Anna` and `anna` are the same user), `password_hash` (bcrypt), `totp_secret TEXT` (NULL = two-factor login off), `xp INT`, `learning_lang VARCHAR(5)` (default `de`), `last_seen_at`, `created_at` | accounts, total XP, online status (last heartbeat) |
 | `friendships` | `requester_id`, `addressee_id` → users, `status` (`pending` / `accepted`), `created_at`; CHECK: not yourself; a unique index on the *unordered* pair (`LEAST`/`GREATEST`) allows only one row per two users | friend requests and friendships; a declined request is deleted, so it can be sent again |
 | `user_avatars` | `user_id PK` → users, `image BYTEA`, `content_type`, `updated_at` | profile pictures (re-encoded by the backend, no metadata); `updated_at` changes the picture URL so browsers reload it |
 | `game_sessions` | `id UUID PK`, `code VARCHAR(8) UNIQUE`, `host_user_id` → users, `game_mode`, `status` (`waiting` → `active` → `completed`), `lang`, `started_at`, `ended_at`, `end_reason` (`solved` / `time_up` / `out_of_checks`), `failed_checks` | one lobby = one round |
@@ -380,6 +382,9 @@ Rate limits per player: one review per round, 10 reviews and 20 transcription se
 | Privacy Policy & Terms of Service | linked in every footer | Miguel |
 | HTTPS & LAN play | nginx TLS, `make url` | gzovkic, Daniel |
 | Docker, migrations, CI | one-command start, GitHub Actions | Daniel, gzovkic, ykhattab |
+| Two-factor login | optional authenticator-app codes (TOTP), enabled/disabled in the profile, asked for at login | Anakin |
+| Reconnect | a dropped player's role is kept for 30 s; the game rejoins the round automatically | Anakin |
+| Monitoring | Prometheus (nginx exporter, alert rules), Alertmanager, Grafana dashboard; Adminer for the database | Anakin |
 
 ---
 
@@ -547,6 +552,15 @@ other languages from short noises.
   noise turning into invented sentences → compared speech-to-text services and switched to Soniox,
   dropping low-confidence sentences.
 
+### apregitz (Anakin)
+- **Two-factor login (TOTP):** migration (`users.totp_secret`), backend routes to create a secret
+  and enable / disable it (`backend/internal/handler/twofactor.go`, `pquerna/otp`), lockout after
+  repeated wrong codes, the login flow, the `TwoFactorCard` in the profile and translations.
+- **Reconnect:** the hub keeps a dropped player's role for 30 s (`ReconnectGrace`) and tells the
+  partner (`player.reconnected`); the Godot game rejoins the round after a connection drop.
+- **Monitoring:** Prometheus with the nginx exporter and an `InstanceDown` alert rule,
+  Alertmanager, a provisioned Grafana dashboard; an Adminer container for the database.
+
 ---
 
 ## Resources
@@ -608,6 +622,9 @@ other languages from short noises.
 - review Vue components and suggest improvements to code structure and reusability
 - identify potential accessibility issues and suggest improvements
 - explain concepts and help troubleshoot frontend bugs during development
+
+- **Claude (Anthropic)** was used by apregitz to verify his work and to explain concepts
+  before implementing them.
 
 
 ## Known Limitations
