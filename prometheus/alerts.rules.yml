@@ -1,0 +1,11 @@
+groups:
+  - name: transcendence_alerts
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Target {{ $labels.job }} is down'
+          description: '{{ $labels.instance }} (job {{ $labels.job }}) has not answered a scrape for 1 minute.'
