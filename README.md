@@ -390,7 +390,7 @@ Rate limits per player: one review per round, 10 reviews and 20 transcription se
 
 ## Modules
 
-**Total claimed: 19 points** (14 required + 5 bonus).
+**Total implemented: 24 points** – counted: **19** (14 required + 5 bonus; the subject caps the bonus at 5 points).
 
 | # | Module | Type | Pts | Who |
 |---|---|---|---|---|
@@ -406,7 +406,10 @@ Rate limits per player: one review per round, 10 reviews and 20 transcription se
 | 10 | Module of choice – Peer-to-peer voice chat (WebRTC) | Major | 2 | gzovkic, Daniel |
 | 11 | Artificial Intelligence – Complete LLM system interface | Major | 2 | ykhattab |
 | 12 | Artificial Intelligence – Voice/speech integration | Minor | 1 | ykhattab |
-| | **Total** | | **19** | |
+| 13 | User Management – Complete 2FA system | Minor | 1 | Anakin |
+| 14 | Gaming – Remote players | Major | 2 | Anakin, ykhattab |
+| 15 | Devops – Monitoring with Prometheus and Grafana | Major | 2 | Anakin |
+| | **Total** | | **24** | |
 
 ### 1. Frontend + backend framework (Major, 2)
 **Why:** a framework on both sides gives structure (routing, components, middleware) for a team of three.
@@ -505,6 +508,32 @@ from our backend. Soniox gets the round's language only as a *hint*, so mistakes
 another language are written down as spoken. Sentences Soniox was unsure about (coughs, noise)
 are dropped. We first used OpenAI's transcription, but it sometimes guessed whole sentences in
 other languages from short noises.
+
+### 13. Complete 2FA system (Minor, 1)
+**Why:** a stolen password alone should not be enough to take over an account.
+**How:** optional authenticator-app codes (TOTP, `pquerna/otp`) in
+`backend/internal/handler/twofactor.go`: create a secret (QR code), enable it by confirming a code,
+disable it again; the secret is stored in `users.totp_secret`. Login asks for the code when 2FA is
+on, with a lockout after repeated wrong codes. Managed in the profile (`TwoFactorCard`), translated
+into all 4 languages.
+
+### 14. Remote players (Major, 2)
+**Why:** the two players sit at different computers and must play the same round in real time.
+**How:** both players connect to the game room over WebSockets (module 2) and the round state lives
+on the server. **Disconnections:** the hub keeps a dropped player's role for 30 s
+(`ReconnectGrace`) and tells the partner (`player.disconnected` / `player.reconnected`) instead of
+ending the round. **Reconnection logic:** the Godot game rejoins the round automatically after a
+connection drop, so a short network hiccup does not cost the match.
+
+### 15. Monitoring with Prometheus and Grafana (Major, 2)
+**Why:** to see if the site is up and how much traffic nginx handles, and to get alerted when a
+service goes down.
+**How:** **Prometheus** (`prometheus/prometheus.yml`) collects metrics; **exporter:**
+`nginx-prometheus-exporter` turns nginx's `stub_status` into metrics; **alerting:** an
+`InstanceDown` rule (`prometheus/alerts.rules.yml`) sent to **Alertmanager**; **Grafana** with a
+provisioned data source and custom dashboard (`grafana/provisioning`), protected by an admin
+password from the env file (`GF_SECURITY_ADMIN_PASSWORD`). Adminer is added for looking into the
+database.
 
 ---
 
