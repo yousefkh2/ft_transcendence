@@ -68,6 +68,7 @@ A step-by-step guide for two-PC testing and troubleshooting is in [SETUP.md](SET
 | `VITE_API_URL` | leave **empty** – the site talks to the address it was opened from |
 | `VOICE_REQUIRED` | `false` lets you ready up without a microphone (testing from the Godot editor) |
 | `VITE_STUN_URLS` | optional STUN servers for voice chat across different networks |
+| `COMPOSE_PROFILES=turn`, `TURN_*`, `VITE_TURN_URLS` | own STUN/TURN server (coturn) for networks that block voice connections, see `.env.example` |
 | `SONIOX_API_KEY` / `SONIOX_MODEL` | optional – live transcript (speech to text, model `stt-rt-v6`) |
 | `OPENAI_API_KEY` / `OPENAI_REVIEW_MODEL` | optional – AI corrections after a round (`gpt-4o-mini`) |
 

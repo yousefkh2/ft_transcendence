@@ -20,13 +20,16 @@ export type VoiceStatus =
 
 const RECONNECT_MS = 2000;
 
-// Optional STUN servers for players on different networks, e.g. VITE_STUN_URLS=stun:stun.example.org:3478.
+// Optional STUN servers for players on different networks, e.g. VITE_STUN_URLS=stun:stun.example.org:3478,
+// and a TURN server that relays the audio when a network blocks direct connections (see .env.example).
 // Without them, players on the same machine or network still connect.
-const iceServers: RTCIceServer[] = (import.meta.env.VITE_STUN_URLS ?? '')
-	.split(',')
-	.map((url: string) => url.trim())
-	.filter(Boolean)
-	.map((urls: string) => ({ urls }));
+const env = import.meta.env;
+const urlList = (value?: string) => (value ?? '').split(',').map((url) => url.trim()).filter(Boolean);
+const iceServers: RTCIceServer[] = urlList(env.VITE_STUN_URLS).map((urls) => ({ urls }));
+const turnUrls = urlList(env.VITE_TURN_URLS);
+if (turnUrls.length) {
+	iceServers.push({ urls: turnUrls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_PASSWORD });
+}
 
 interface Peer {
 	connection: RTCPeerConnection;
@@ -99,7 +102,11 @@ export function useVoiceChat() {
 				send({ type: 'webrtc.ice_candidate', targetUser: userId, candidate: JSON.stringify(event.candidate) });
 			}
 		};
-		connection.onconnectionstatechange = updateStatus;
+		connection.onconnectionstatechange = () => {
+			console.info(`[voice] ${userId}: ${connection.connectionState} (ice: ${connection.iceConnectionState})`);
+			updateStatus();
+		};
+		connection.onicecandidateerror = (event) => console.warn(`[voice] ICE error ${event.errorCode} ${event.url}: ${event.errorText}`);
 		return peer;
 	}
 
@@ -190,7 +197,7 @@ export function useVoiceChat() {
 				return;
 			}
 			// A failed signal shows up as a voice status that does not reach "connected".
-			handleMessage(message).catch(() => {});
+			handleMessage(message).catch((error) => console.error("[voice]", message.type, error));
 		};
 		ws.onclose = () => {
 			if (socket !== ws) return;

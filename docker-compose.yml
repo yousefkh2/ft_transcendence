@@ -38,6 +38,9 @@ services:
       # Where the Vite dev server forwards /api and /ws (only used inside Docker).
       API_PROXY_TARGET: http://backend:8080
       VITE_STUN_URLS: ${VITE_STUN_URLS:-}
+      VITE_TURN_URLS: ${VITE_TURN_URLS:-}
+      VITE_TURN_USERNAME: ${TURN_USERNAME:-}
+      VITE_TURN_PASSWORD: ${TURN_PASSWORD:-}
     # No published port: the only way in is nginx over HTTPS (the subject requires HTTPS for every
     # connection to the backend). Containers still reach each other on the internal Docker network.
     volumes:
@@ -82,6 +85,40 @@ services:
     depends_on:
       - backend
       - frontend
+    restart: unless-stopped
+  # STUN/TURN server for voice chat across networks that block direct connections (school or
+  # company Wi-Fi). Off by default: set COMPOSE_PROFILES=turn and the TURN_* values in .env.
+  turn:
+    image: coturn/coturn
+    container_name: transcendence-turn
+    profiles: [turn]
+    ports:
+      - "3478:3478/udp"
+      # Set TURN_TCP_PORT=443 where possible: firewalls that block everything else usually allow it.
+      - "${TURN_TCP_PORT:-3478}:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+    # ponytail: fixed username/password, visible to every browser (they get it through VITE_*);
+    # switch to --use-auth-secret with short-lived credentials from the backend if it gets abused.
+    command:
+      - -n
+      - --log-file=stdout
+      - --no-cli
+      - --fingerprint
+      - --lt-cred-mech
+      - --realm=transcendence
+      - --user=${TURN_USERNAME:-}:${TURN_PASSWORD:-}
+      - --external-ip=${TURN_EXTERNAL_IP:-}
+      - --min-port=49160
+      - --max-port=49200
+      # Relay only to the players, never into the server's own or Docker's private networks.
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
     restart: unless-stopped
   prometheus:
     image: prom/prometheus
