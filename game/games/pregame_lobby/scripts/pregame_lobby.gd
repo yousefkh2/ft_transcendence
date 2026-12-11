@@ -149,8 +149,8 @@ func _build_player_lobby_list(match_players):
 		player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if is_ready:
 			player_label.add_theme_color_override("font_color", READY_GREEN)
-		# Players without a connected microphone are shown faded.
-		if not has_voice:
+		# Players without a connected microphone are shown faded, but only when voice is required.
+		if voice_required and not has_voice:
 			player_label.modulate.a = 0.45
 		
 		match role:
