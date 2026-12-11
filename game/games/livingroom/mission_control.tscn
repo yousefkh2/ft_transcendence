@@ -79,9 +79,9 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -681.0
+offset_left = -796.5
 offset_top = 237.0
-offset_right = 359.0
+offset_right = 506.5
 offset_bottom = 365.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.7529412, 0.22745098, 0.2, 1)
@@ -97,9 +97,9 @@ uppercase = true
 
 [node name="check_button" type="Button" parent="." unique_id=1874228516]
 layout_mode = 0
-offset_left = 1275.0
+offset_left = 1282.0
 offset_top = 270.0
-offset_right = 1525.0
+offset_right = 1582.0
 offset_bottom = 333.0
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0, 0, 0, 1)
