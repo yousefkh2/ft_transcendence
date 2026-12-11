@@ -167,7 +167,9 @@ func (h *Hub) setVoiceConnected(code string, peer *Player, connected bool) {
 		h.voiceConnected[code][peer.id] = true
 	} else {
 		delete(h.voiceConnected[code], peer.id)
-		delete(h.lobbyReady[code], peer.id)
+		if h.voiceRequired {
+			delete(h.lobbyReady[code], peer.id)
+		}
 	}
 	h.mu.Unlock()
 
@@ -195,7 +197,9 @@ func (h *Hub) leaveVoice(code string, peer *Player) {
 	if len(h.voiceConnected[code]) == 0 {
 		delete(h.voiceConnected, code)
 	}
-	delete(h.lobbyReady[code], peer.id)
+	if h.voiceRequired {
+		delete(h.lobbyReady[code], peer.id)
+	}
 	others := h.otherVoicePeersLocked(code, peer.id)
 	h.mu.Unlock()
 

@@ -530,7 +530,8 @@ func (h *Hub) sendLobbyUpdate(ctx context.Context, code string, connections []*w
 			VoiceConnected: voiceConnected,
 		})
 	}
-	message := model.ServerMessage{Type: "lobby.updated", RoomCode: code, Players: messagePlayers, Message: "lobby updated"}
+	voiceRequired := h.voiceRequired
+	message := model.ServerMessage{Type: "lobby.updated", RoomCode: code, Players: messagePlayers, Message: "lobby updated", VoiceRequired: &voiceRequired}
 	h.writeLobbyMessage(ctx, connections, message, code)
 }
 

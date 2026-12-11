@@ -15,6 +15,8 @@ const READY_GREEN := Color(0.2, 0.85, 0.25)
 var local_role := ""
 var local_ready := false
 var match_started := false
+# Sent by the server (VOICE_REQUIRED); until then assume the microphone is needed.
+var voice_required := true
 
 @onready var _client : web_socket_client = $web_socket_client
 
@@ -108,6 +110,8 @@ func _process_received_message(raw_message):
 			pass
 
 func _update_lobby_state(response_msg: Dictionary) -> void:
+	if response_msg.has("voiceRequired"):
+		voice_required = bool(response_msg.get("voiceRequired"))
 	var players = response_msg.get("players", [])
 	if players is Array:
 		_build_player_lobby_list(players)
@@ -185,7 +189,7 @@ func _on_ready_button_pressed() -> void:
 		message.text = tr("_PRE_SELECT_ROLE_FIRST_")
 		return
 	# The server checks this too; outside the website (Godot editor) it decides alone.
-	if not local_ready and GameState.voice_status != "unavailable" and not GameState.voice_connected():
+	if not local_ready and voice_required and GameState.voice_status != "unavailable" and not GameState.voice_connected():
 		message.text = tr("_PRE_VOICE_REQUIRED_")
 		return
 
@@ -213,7 +217,7 @@ func _on_voice_status_changed(status: String) -> void:
 		"error":
 			message.text = tr("_PRE_VOICE_ERROR_")
 	# Losing the voice chat un-readies the player on the server; show that here too.
-	if status != "connected" and status != "unavailable" and local_ready:
+	if voice_required and status != "connected" and status != "unavailable" and local_ready:
 		local_ready = false
 		$create_lobby_interface/start.text = tr("_PRE_READY_")
 

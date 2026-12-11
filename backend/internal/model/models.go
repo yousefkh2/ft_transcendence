@@ -53,6 +53,8 @@ type ServerMessage struct {
 	Paused bool `json:"paused,omitempty"`
 	// ReconnectSeconds is how long the room still waits for the dropped player.
 	ReconnectSeconds int `json:"reconnectSeconds,omitempty"`
+	// VoiceRequired tells the lobby (lobby.updated) whether readying up needs a connected microphone.
+	VoiceRequired *bool `json:"voiceRequired,omitempty"`
 }
 
 type LobbyPlayer struct {
