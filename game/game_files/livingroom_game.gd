@@ -19,6 +19,14 @@ const ACCENT_YELLOW := Color(1, 0.76862746, 0.20392157, 1)
 const ACCENT_GREEN := Color(0.23, 0.6, 0.27, 1)
 const INSTRUCTION_FONT_SIZE := 60
 const INSTRUCTION_MIN_FONT_SIZE := 32
+# Mission control header: the whiteboard's white area in the 1920x1080 background (x edges).
+const BOARD_LEFT := 380.0
+const BOARD_RIGHT := 1530.0
+const HEADER_GAP := 32.0
+const TITLE_FONT_SIZE := 108
+const TITLE_MIN_FONT_SIZE := 48
+const CHECK_BUTTON_PADDING := 36.0
+const CHECK_BUTTON_MIN_WIDTH := 200.0
 const TOAST_SECONDS := 2.5
 # Reconnect attempts wait 1, 2, 4, ... seconds, at most this long. The server keeps our role
 # for 30 seconds (hub.DefaultReconnectGrace), so several attempts fit in.
@@ -82,6 +90,7 @@ func _setup_puzzle() -> void:
 			cell.swapped.connect(_send_layout)
 	if is_mission_control:
 		_show_instructions()
+		_layout_header()
 		$check_button.pressed.connect(_on_check_button_pressed)
 
 func _place_start_furniture() -> void:
@@ -108,6 +117,35 @@ func _fit_label_text(label: Label) -> void:
 	while font_size > INSTRUCTION_MIN_FONT_SIZE and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > label.size.x:
 		font_size -= 2
 	label.add_theme_font_size_override("font_size", font_size)
+
+## Mission control: keeps the title and the Check button on the whiteboard in every language.
+## The button grows with its (translated) text, the title takes the rest and shrinks to fit.
+func _layout_header() -> void:
+	var button: Button = $check_button
+	var title: Label = $your_instructions
+	var font := button.get_theme_font("font")
+	var font_size := button.get_theme_font_size("font_size")
+	var label_width := font.get_string_size(tr(button.text), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var button_width := maxf(CHECK_BUTTON_MIN_WIDTH, label_width + 2.0 * CHECK_BUTTON_PADDING)
+	button.position.x = BOARD_RIGHT - button_width
+	button.size.x = button_width
+	# Center the button on the title line.
+	button.position.y = title.position.y + (title.size.y - button.size.y) / 2.0
+
+	title.position.x = BOARD_LEFT
+	title.size.x = button.position.x - HEADER_GAP - BOARD_LEFT
+	var title_font := title.get_theme_font("font")
+	var title_text := tr(title.text)
+	if title.uppercase:
+		title_text = title_text.to_upper()
+	var title_size := TITLE_FONT_SIZE
+	while title_size > TITLE_MIN_FONT_SIZE and title_font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > title.size.x:
+		title_size -= 2
+	title.add_theme_font_size_override("font_size", title_size)
+	# A label is never narrower than its text: clip instead, so it cannot push past the board.
+	title.clip_text = true
+	title.position.x = BOARD_LEFT
+	title.size.x = button.position.x - HEADER_GAP - BOARD_LEFT
 
 ## On site: the current furniture layout, read from the grid's icons.
 func _current_layout() -> Array:
