@@ -134,6 +134,7 @@ func _on_me_completed(result, response_code, headers, body):
 	GameState.player_level = int(level_info.get("level", 1)) if typeof(level_info) == TYPE_DICTIONARY else 1
 	var avatar_url = response.get("avatarUrl")
 	GameState.set_avatar_url(avatar_url if typeof(avatar_url) == TYPE_STRING else "")
+	GameState.apply_learning_language(response.get("learningLanguage"))
 	login_success.emit()
 
 func _fail_login(reason: String) -> void:

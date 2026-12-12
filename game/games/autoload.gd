@@ -4,6 +4,8 @@ extends Node
 signal avatar_changed
 ## Emitted when the website reports a new voice chat state (see voice_status).
 signal voice_status_changed(status: String)
+## Emitted when the game language was switched to the player's learning language from their profile.
+signal locale_changed
 
 ## Backend address outside the browser (Godot editor). In the browser the game uses the website's
 ## own address instead: nginx (or the Vite dev server) passes /api and /ws on to the backend,
@@ -31,6 +33,8 @@ var player_name: String = ""
 var player_level: int = -1  # -1 until the profile is loaded
 var game_lang: String = ""
 var selected_locale: String = "ENGLISH"
+# True once the player picked a language in the game settings: the profile no longer overrides it.
+var locale_chosen_by_player := false
 var player_role: int = 0
 var lobby_message: String = ""
 # Set by the lobby's "Back to your game" button until the game room answers (livingroom_game.gd).
@@ -229,20 +233,87 @@ func _on_website_message(args: Array) -> void:
 	if typeof(event.data) != TYPE_STRING:
 		return
 	var data = JSON.parse_string(event.data)
-	if typeof(data) != TYPE_DICTIONARY or data.get("type", "") != "lingodash:voice-status":
+	if typeof(data) != TYPE_DICTIONARY:
 		return
+	match data.get("type", ""):
+		"lingodash:voice-status":
+			_on_voice_status_message(data)
+		"lingodash:auth":
+			_on_auth_message(data)
+
+func _on_voice_status_message(data: Dictionary) -> void:
 	voice_muted = bool(data.get("muted", false))
 	var status := str(data.get("status", "off"))
 	if status != voice_status:
 		voice_status = status
 		voice_status_changed.emit(status)
 
+# --- Game language -------------------------------------------------------------
+# The game starts in the language the player is learning (set on the website at sign-up or in the
+# profile), until they pick another one in the game settings.
+
+## Learning language codes (backend users.learning_lang) to the game's translation locales.
+const LEARNING_LANG_LOCALES := {"en": "ENGLISH", "de": "GERMAN", "pl": "POLISH", "tr": "TURKISH"}
+
+var _profile_request: HTTPRequest
+var _profile_requested := false
+
+## Called with the learningLanguage from /api/users/me.
+func apply_learning_language(code) -> void:
+	if locale_chosen_by_player or typeof(code) != TYPE_STRING:
+		return
+	var locale: String = LEARNING_LANG_LOCALES.get(code, "")
+	if locale == "" or locale == selected_locale:
+		return
+	selected_locale = locale
+	TranslationServer.set_locale(locale)
+	locale_changed.emit()
+
+## Called by the player picking a language in the game settings.
+func choose_locale(locale: String) -> void:
+	locale_chosen_by_player = true
+	selected_locale = locale
+	TranslationServer.set_locale(locale)
+
+# Right at start-up ask the website for the session token, so the profile (and with it the
+# learning language) is known before the player reaches the lobby.
+func _request_profile_language() -> void:
+	if _profile_requested:
+		return
+	_profile_requested = true
+	_post_to_website({"type": "lingodash:auth-request"})
+
+func _on_auth_message(data: Dictionary) -> void:
+	var token = data.get("token")
+	if typeof(token) != TYPE_STRING or token == "":
+		return
+	if auth_token == "":
+		auth_token = token
+	if _profile_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		return
+	var headers = ["Authorization: Bearer " + token]
+	if _profile_request.request(api_url() + "/api/users/me", headers, HTTPClient.METHOD_GET) != OK:
+		log_error("Profile request for the game language failed to send.")
+
+func _on_profile_completed(result: int, response_code: int, _headers, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		log_error("Could not load the profile for the game language (%d)." % response_code)
+		return
+	var response = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(response) == TYPE_DICTIONARY:
+		apply_learning_language(response.get("learningLanguage"))
+
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	_avatar_request = HTTPRequest.new()
 	add_child(_avatar_request)
 	_avatar_request.request_completed.connect(_on_avatar_completed)
+	_profile_request = HTTPRequest.new()
+	add_child(_profile_request)
+	_profile_request.request_completed.connect(_on_profile_completed)
 	_listen_to_website()
+	if OS.has_feature("web"):
+		_request_profile_language()
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
