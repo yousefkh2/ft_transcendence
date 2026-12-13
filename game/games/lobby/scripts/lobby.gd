@@ -103,8 +103,9 @@ func _on_lobby_code_text_changed(new_text: String) -> void:
 func _on_lobby_joined(lobby_data: Dictionary) -> void:
 	get_tree().change_scene_to_file(pre_game_lobby)
 
-func _on_lobby_join_failed(message: String) -> void:
-	GameState.log_error("Could not join lobby: " + message)
+func _on_lobby_join_failed(_message: String) -> void:
+	# The player already sees the reason in the message label; real failures are logged in http_request.gd.
+	pass
 
 # --- Back to a running game ----------------------------------------------------
 

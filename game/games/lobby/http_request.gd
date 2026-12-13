@@ -247,13 +247,14 @@ func join_lobby(code: String) -> void:
 		body
 	)
 	if error != OK:
+		GameState.log_error("Join lobby request failed to send.")
 		lobby_join_failed.emit("Request failed to send.")
 
 func _on_join_lobby_completed(result, response_code, headers, body):
 	if response_code != 200 and response_code != 201:
+		# A wrong code, a full lobby etc. are normal answers: show them to the player, do not log them as errors.
+		# Unknown server messages are still logged by _translate_error.
 		var msg = "Join lobby failed: %s" % body.get_string_from_utf8()
-		GameState.log_error(msg)
-		
 		var json = JSON.new()
 		if json.parse(body.get_string_from_utf8()) == OK:
 			var err_response = json.get_data()
@@ -265,6 +266,7 @@ func _on_join_lobby_completed(result, response_code, headers, body):
 
 	var json = JSON.new()
 	if json.parse(body.get_string_from_utf8()) != OK:
+		GameState.log_error("Join lobby: failed to parse JSON response.")
 		lobby_join_failed.emit("Failed to parse JSON response.")
 		return
 
