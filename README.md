@@ -39,7 +39,7 @@ themselves on a leaderboard.
 |---|---|---|
 | Docker + Docker Compose | Docker 24+ / Compose v2 | Docker Desktop must be running |
 | make, openssl | any | preinstalled on macOS / most Linux |
-| Google Chrome | latest stable | the supported browser |
+| Google Chrome, Firefox or Microsoft Edge | latest stable | supported browsers |
 | Godot | 4.x | **only** to change the game; the exported build is already in `frontend/public/` |
 | Go | 1.26 | only to run the backend tests outside Docker |
 
@@ -391,7 +391,7 @@ Rate limits per player: one review per round, 10 reviews and 20 transcription se
 
 ## Modules
 
-**Total implemented: 24 points** – counted: **19** (14 required + 5 bonus; the subject caps the bonus at 5 points).
+**Total implemented: 25 points** – counted: **19** (14 required + 5 bonus; the subject caps the bonus at 5 points).
 
 | # | Module | Type | Pts | Who |
 |---|---|---|---|---|
@@ -410,7 +410,8 @@ Rate limits per player: one review per round, 10 reviews and 20 transcription se
 | 13 | User Management – Complete 2FA system | Minor | 1 | Anakin |
 | 14 | Gaming – Remote players | Major | 2 | Anakin, ykhattab |
 | 15 | Devops – Monitoring with Prometheus and Grafana | Major | 2 | Anakin |
-| | **Total** | | **24** | |
+| 16 | Accessibility – Support for additional browsers | Minor | 1 | gzovkic |
+| | **Total** | | **25** | |
 
 ### 1. Frontend + backend framework (Major, 2)
 **Why:** a framework on both sides gives structure (routing, components, middleware) for a team of three.
@@ -535,6 +536,16 @@ service goes down.
 provisioned data source and custom dashboard (`grafana/provisioning`), protected by an admin
 password from the env file (`GF_SECURITY_ADMIN_PASSWORD`). Adminer is added for looking into the
 database.
+
+### 16. Support for additional browsers (Minor, 1)
+**Why:** players should not be forced to install Chrome just to play a round with a friend.
+**How:** besides Chrome, the whole site and the game were tested and fixed in **Firefox** and
+**Microsoft Edge**: login and 2FA, profile and avatar upload, friends and chat, lobbies, the Godot
+game (WebAssembly export), WebRTC voice chat, the live transcript and the corrections. The UI uses
+the same design system and standard web APIs everywhere, so it looks and behaves the same in every
+supported browser.
+**Browser-specific limitations:** see [Known Limitations](#known-limitations) (Firefox
+WebAssembly warning, self-signed certificate warning).
 
 ---
 
@@ -664,3 +675,6 @@ database.
 - Voice chat between different networks may need a STUN/TURN server (`VITE_STUN_URLS`); school
   networks often block peer-to-peer traffic.
 - The certificate is self-signed, so each browser shows a warning once.
+- **Firefox** sometimes shows a warning when the game loads, because the browser's WebAssembly
+  support is older than what the Godot web export expects. The warning can be dismissed and the
+  game still runs; updating Firefox to the latest version usually removes it.
