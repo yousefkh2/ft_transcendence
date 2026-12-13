@@ -28,6 +28,9 @@ func _translate_error(error_message: String) -> String:
 			GameState.log_error("Lobby request error: " + error_message)
 			return tr("_ERR_GENERIC_")
 
+func _is_busy() -> bool:
+	return get_http_client_status() != HTTPClient.STATUS_DISCONNECTED
+
 func _get_active_language_code() -> String:
 	match GameState.selected_locale:
 		"GERMAN":
@@ -190,6 +193,9 @@ func _on_login_completed(result, response_code, headers, body):
 	_fetch_me()
 
 func create_lobby() -> void:
+	# A second click while the first request runs would make Godot print engine errors.
+	if _is_busy():
+		return
 	request_completed.connect(_on_create_lobby_completed, CONNECT_ONE_SHOT)
 	var headers = [
 		"Content-Type: application/json",
@@ -232,6 +238,9 @@ func _on_create_lobby_completed(result, response_code, headers, body):
 	lobby_created.emit(GameState.lobby_code)
 
 func join_lobby(code: String) -> void:
+	# A second click while the first request runs would make Godot print engine errors.
+	if _is_busy():
+		return
 	request_completed.connect(_on_join_lobby_completed, CONNECT_ONE_SHOT)
 	var headers = [
 		"Content-Type: application/json",

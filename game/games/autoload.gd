@@ -47,10 +47,10 @@ func level_text() -> String:
 		return tr("_PROFILE_RANK_LOADING_")
 	return tr("_PROFILE_LEVEL_").format({"level": player_level})
 
-# Errors go to the Godot output while developing, but stay out of the browser console in the
-# exported (release) game: the website must not show errors or warnings in the console.
+# Errors go to the Godot editor output while developing, but never to the browser console:
+# the website must not show errors or warnings in the console, not even in a debug export.
 func log_error(message: String) -> void:
-	if OS.is_debug_build():
+	if OS.has_feature("editor"):
 		push_error(message)
 
 # --- Backend address -----------------------------------------------------------
