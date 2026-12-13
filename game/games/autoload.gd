@@ -55,6 +55,20 @@ func log_error(message: String) -> void:
 
 # --- Backend address -----------------------------------------------------------
 
+# Sent with every API request, like the website does (frontend/src/api/client.ts): the backend then
+# answers client errors (4xx) with 200 + the real code in X-Error-Status, so the browser does not
+# print them as red errors in the console (for example a 404 for a wrong lobby code).
+const SOFT_ERRORS_HEADER := "X-Soft-Errors: 1"
+
+## The real status code of a response: X-Error-Status when the backend softened a 4xx, else response_code.
+func real_status(response_code: int, headers: PackedStringArray) -> int:
+	for header in headers:
+		if header.to_lower().begins_with("x-error-status:"):
+			var code := header.substr(header.find(":") + 1).strip_edges()
+			if code.is_valid_int():
+				return code.to_int()
+	return response_code
+
 var _api_url := ""
 
 ## "https://192.168.1.20" in the browser, DEV_API_URL in the editor. No trailing slash.
@@ -93,7 +107,7 @@ func set_avatar_url(url: String) -> void:
 		avatar_changed.emit()
 		return
 	# The picture endpoint is public, so no token is needed.
-	if _avatar_request.request(api_url() + url) != OK:
+	if _avatar_request.request(api_url() + url, [SOFT_ERRORS_HEADER]) != OK:
 		_avatar_failed("Profile picture request failed to send.")
 
 ## Like the website when a picture fails to load: log it and show the letter placeholder.
@@ -103,7 +117,8 @@ func _avatar_failed(message: String) -> void:
 	avatar_texture = null
 	avatar_changed.emit()
 
-func _on_avatar_completed(result: int, response_code: int, _headers, body: PackedByteArray) -> void:
+func _on_avatar_completed(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	response_code = real_status(response_code, headers)
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200 or body.size() < 4:
 		_avatar_failed("Could not download the profile picture (%d)." % response_code)
 		return
@@ -291,11 +306,12 @@ func _on_auth_message(data: Dictionary) -> void:
 		auth_token = token
 	if _profile_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
-	var headers = ["Authorization: Bearer " + token]
+	var headers = ["Authorization: Bearer " + token, SOFT_ERRORS_HEADER]
 	if _profile_request.request(api_url() + "/api/users/me", headers, HTTPClient.METHOD_GET) != OK:
 		log_error("Profile request for the game language failed to send.")
 
-func _on_profile_completed(result: int, response_code: int, _headers, body: PackedByteArray) -> void:
+func _on_profile_completed(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	response_code = real_status(response_code, headers)
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		log_error("Could not load the profile for the game language (%d)." % response_code)
 		return

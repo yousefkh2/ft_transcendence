@@ -115,12 +115,13 @@ func _stop_listening() -> void:
 # Asks the backend which user the token belongs to (the backend verifies the token's signature).
 func _fetch_me() -> void:
 	request_completed.connect(_on_me_completed, CONNECT_ONE_SHOT)
-	var headers = ["Authorization: Bearer " + GameState.auth_token]
+	var headers = ["Authorization: Bearer " + GameState.auth_token, GameState.SOFT_ERRORS_HEADER]
 	var error = request(GameState.api_url() + "/api/users/me", headers, HTTPClient.METHOD_GET)
 	if error != OK:
 		_fail_login("Profile request failed to send.")
 
 func _on_me_completed(result, response_code, headers, body):
+	response_code = GameState.real_status(response_code, headers)
 	if response_code != 200:
 		GameState.auth_token = ""
 		_fail_login("Session rejected: %s" % body.get_string_from_utf8())
@@ -147,7 +148,7 @@ func _fail_login(reason: String) -> void:
 
 func _dev_login() -> void:
 	request_completed.connect(_on_login_completed, CONNECT_ONE_SHOT)
-	var headers = ["Content-Type: application/json"]
+	var headers = ["Content-Type: application/json", GameState.SOFT_ERRORS_HEADER]
 	var body = JSON.stringify({"email": DEV_EMAIL, "password": DEV_PASSWORD})
 	var error = request(
 		GameState.api_url() + "/api/v2/auth/login",
@@ -159,6 +160,7 @@ func _dev_login() -> void:
 		login_failed.emit("Login request failed to send.")
 
 func _on_login_completed(result, response_code, headers, body):
+	response_code = GameState.real_status(response_code, headers)
 	if response_code != 200:
 		var msg = "Login failed: %s" % body.get_string_from_utf8()
 		GameState.log_error(msg)
@@ -199,7 +201,8 @@ func create_lobby() -> void:
 	request_completed.connect(_on_create_lobby_completed, CONNECT_ONE_SHOT)
 	var headers = [
 		"Content-Type: application/json",
-		"Authorization: Bearer " + GameState.auth_token
+		"Authorization: Bearer " + GameState.auth_token,
+		GameState.SOFT_ERRORS_HEADER
 	]
 	var body = JSON.stringify({
 		"gameMode": "apartment_setup",
@@ -215,6 +218,7 @@ func create_lobby() -> void:
 		lobby_creation_failed.emit("Request failed to send.")
 
 func _on_create_lobby_completed(result, response_code, headers, body):
+	response_code = GameState.real_status(response_code, headers)
 	if response_code != 200 and response_code != 201:
 		var msg = "Create lobby failed: %s" % body.get_string_from_utf8()
 		GameState.log_error(msg)
@@ -244,7 +248,8 @@ func join_lobby(code: String) -> void:
 	request_completed.connect(_on_join_lobby_completed, CONNECT_ONE_SHOT)
 	var headers = [
 		"Content-Type: application/json",
-		"Authorization: Bearer " + GameState.auth_token
+		"Authorization: Bearer " + GameState.auth_token,
+		GameState.SOFT_ERRORS_HEADER
 	]
 	var body = JSON.stringify({
 		"lang": _get_active_language_code()
@@ -260,6 +265,7 @@ func join_lobby(code: String) -> void:
 		lobby_join_failed.emit("Request failed to send.")
 
 func _on_join_lobby_completed(result, response_code, headers, body):
+	response_code = GameState.real_status(response_code, headers)
 	if response_code != 200 and response_code != 201:
 		# A wrong code, a full lobby etc. are normal answers: show them to the player, do not log them as errors.
 		# Unknown server messages are still logged by _translate_error.

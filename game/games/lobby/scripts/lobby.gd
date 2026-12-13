@@ -118,11 +118,12 @@ func _check_rejoin() -> void:
 		add_child(rejoin_request)
 		rejoin_request.request_completed.connect(_on_rejoin_checked)
 	rejoin_request.cancel_request()
-	var headers := ["Authorization: Bearer " + GameState.auth_token]
+	var headers := ["Authorization: Bearer " + GameState.auth_token, GameState.SOFT_ERRORS_HEADER]
 	if rejoin_request.request(GameState.api_url() + "/api/v2/lobbies/rejoin", headers, HTTPClient.METHOD_GET) != OK:
 		GameState.log_error("Rejoin check failed to send.")
 
-func _on_rejoin_checked(result: int, response_code: int, _headers, body: PackedByteArray) -> void:
+func _on_rejoin_checked(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	response_code = GameState.real_status(response_code, headers)
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		_show_rejoin_button(false)
 		# 204: nothing (yet). Ask once more in case the server had not noticed our drop yet.
