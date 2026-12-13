@@ -1,21 +1,32 @@
 <template>
-	<aside class="transcript" :aria-label="t('play.transcript.title')">
-		<h2 class="title">{{ t('play.transcript.title') }}</h2>
-		<p v-if="statusText" class="status" role="status">{{ statusText }}</p>
+	<aside
+		class="flex flex-col gap-2.5 min-h-0 p-4 overflow-y-auto text-on-surface bg-surface-raised border-l border-border"
+		:aria-label="t('play.transcript.title')"
+	>
+		<h2 class="text-md font-extrabold">{{ t('play.transcript.title') }}</h2>
+		<p v-if="statusText" class="text-sm text-on-surface-variant" role="status">{{ statusText }}</p>
 
 		<!-- role="log": screen readers announce new lines as they arrive. -->
-		<ol ref="list" class="lines" role="log">
-			<li v-for="line in lines" :key="line.id" class="line" :class="{ self: line.fromSelf }">
-				<span class="speaker">{{ line.fromSelf ? t('play.transcript.you') : t('play.transcript.partner') }}</span>
-				<span class="text">{{ line.text }}</span>
+		<ol ref="list" class="flex flex-col gap-2 max-h-[50vh] overflow-y-auto" role="log">
+			<li
+				v-for="line in lines"
+				:key="line.id"
+				class="flex flex-col gap-0.5 max-w-[90%] px-3 py-2 rounded-md border border-border-subtle"
+				:class="line.fromSelf ? 'self-end bg-primary-container' : 'bg-surface'"
+			>
+				<span class="text-xs font-bold text-on-surface-variant">{{ line.fromSelf ? t('play.transcript.you') : t('play.transcript.partner') }}</span>
+				<span class="text-sm">{{ line.text }}</span>
 			</li>
-			<li v-if="partial" class="line self partial" aria-hidden="true">
-				<span class="speaker">{{ t('play.transcript.you') }}</span>
-				<span class="text">{{ partial }}…</span>
+			<li
+				v-if="partial"
+				class="flex flex-col gap-0.5 max-w-[90%] px-3 py-2 rounded-md border border-border-subtle self-end bg-primary-container opacity-70"
+				aria-hidden="true"
+			>
+				<span class="text-xs font-bold text-on-surface-variant">{{ t('play.transcript.you') }}</span>
+				<span class="text-sm">{{ partial }}…</span>
 			</li>
 		</ol>
-		<p v-if="status === 'live' && lines.length === 0 && !partial" class="hint">{{ t('play.transcript.empty') }}</p>
-
+		<p v-if="status === 'live' && lines.length === 0 && !partial" class="text-sm text-on-surface-variant">{{ t('play.transcript.empty') }}</p>
 	</aside>
 </template>
 
@@ -54,75 +65,3 @@ watch(
 	},
 );
 </script>
-
-<style scoped>
-	.transcript {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		min-height: 0;
-		padding: 16px;
-		overflow-y: auto;
-		color: var(--color-on-surface);
-		background: var(--color-surface-raised);
-		border-left: 1px solid var(--color-border);
-	}
-
-	.title {
-		margin: 0;
-		font-size: var(--text-md);
-		font-weight: 800;
-	}
-
-	.status,
-	.hint {
-		margin: 0;
-		font-size: var(--text-sm);
-		color: var(--color-on-surface-variant);
-	}
-
-	.hint.error {
-		color: var(--color-error);
-	}
-
-	.lines {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		max-height: 50vh;
-		overflow-y: auto;
-	}
-
-	.line {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		max-width: 90%;
-		padding: 8px 12px;
-		border-radius: var(--radius-md);
-		background: var(--color-surface);
-		border: 1px solid var(--color-border-subtle);
-	}
-
-	.line.self {
-		align-self: flex-end;
-		background: var(--color-primary-container);
-	}
-
-	.line.partial {
-		opacity: 0.7;
-	}
-
-	.speaker {
-		font-size: var(--text-xs);
-		font-weight: 700;
-		color: var(--color-on-surface-variant);
-	}
-
-	.text {
-		font-size: var(--text-sm);
-	}
-</style>
