@@ -102,11 +102,7 @@ export function useVoiceChat() {
 				send({ type: 'webrtc.ice_candidate', targetUser: userId, candidate: JSON.stringify(event.candidate) });
 			}
 		};
-		connection.onconnectionstatechange = () => {
-			console.info(`[voice] ${userId}: ${connection.connectionState} (ice: ${connection.iceConnectionState})`);
-			updateStatus();
-		};
-		connection.onicecandidateerror = (event) => console.warn(`[voice] ICE error ${event.errorCode} ${event.url}: ${event.errorText}`);
+		connection.onconnectionstatechange = updateStatus;
 		return peer;
 	}
 
@@ -197,7 +193,7 @@ export function useVoiceChat() {
 				return;
 			}
 			// A failed signal shows up as a voice status that does not reach "connected".
-			handleMessage(message).catch((error) => console.error("[voice]", message.type, error));
+			handleMessage(message).catch(() => {});
 		};
 		ws.onclose = () => {
 			if (socket !== ws) return;
