@@ -291,5 +291,6 @@ func _on_join_lobby_completed(result, response_code, headers, body):
 	GameState.game_mode = response.get("gameMode", "")
 	GameState.status = response.get("status", "")
 	GameState.player_count = int(response.get("playerCount", 0))
+	GameState.game_lang = response.get("currLang", "")
 
 	lobby_joined.emit(response)
