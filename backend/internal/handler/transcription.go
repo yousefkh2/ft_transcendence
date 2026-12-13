@@ -32,6 +32,15 @@ func transcriptionConfig(lang string) map[string]any {
 		"language_hints":                 []string{lang},
 		"enable_language_identification": true,
 		"enable_endpoint_detection":      true,
+		"context": map[string]any{
+			"general": []map[string]string{
+				{"key": "speakers", "value": "language learners, not native speakers"},
+				{"key": "style", "value": "verbatim, with their grammar mistakes and wrong articles"},
+			},
+			"text": "Two learners talk while playing a game. They often use the wrong article, " +
+				"verb form or word order, for example \"der Lampe\", \"das Tisch\", \"die Lampe sind\". " +
+				"Write what they say, not the correct form.",
+		},
 	}
 }
 
