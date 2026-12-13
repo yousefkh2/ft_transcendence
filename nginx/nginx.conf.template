@@ -35,6 +35,10 @@ server {
 	# Someone typed http:// with the HTTPS port: send them to https:// instead of a 400 page.
 	error_page 497 =301 https://$http_host$request_uri;
 
+	# /grafana -> /grafana/ redirects: send only the path. Otherwise nginx writes its internal port
+	# (443) into the address, the browser drops it, and you land on https://localhost/ without :8443.
+	absolute_redirect off;
+
 	# Profile picture uploads.
 	client_max_body_size 10m;
 
@@ -63,6 +67,25 @@ server {
 		# A lobby or match can stay quiet for a while; do not cut the connection.
 		proxy_read_timeout 1h;
 		proxy_send_timeout 1h;
+	}
+
+	# Monitoring, only reachable here (no published ports). The trailing / on proxy_pass strips the
+	# prefix, so each service keeps its normal paths inside Docker (Prometheus scrapes stay unchanged).
+	location /grafana/ {
+		proxy_pass http://grafana:3000/;
+	}
+
+	location /prometheus/ {
+		proxy_pass http://prometheus:9090/;
+	}
+
+	location /alertmanager/ {
+		proxy_pass http://alertmanager:9093/;
+	}
+
+	# Database admin page.
+	location /adminer/ {
+		proxy_pass http://adminer:8080/;
 	}
 
 	# Everything else is the website and the exported game (Vite dev server, with live reload).
